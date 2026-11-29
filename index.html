@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261130070328';
+  var BUILD='20261130071527';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -3575,13 +3575,25 @@ var ROSTER=(function(){
        這裡若不重新拍照，base 還停留在舊公司的內容，merge 出來的名單會混到別家去。 */
     _snapshotBase();
     if(!fb){ if(cb)cb(false); return; }
+    /* 暫時除錯用：量這一次 forceSync 從發出請求到兩個學年都回來總共花多久，
+       卡頓時方便比對是不是剛好卡在等這個。見 DIAGPANEL，問題抓到後可以拿掉。 */
+    var _diagT0=Date.now();
+    if(typeof DIAGPANEL!=='undefined')DIAGPANEL.record('名單同步','開始（forceSync）');
     var yrs=['114','115'], remaining=yrs.length, ok=true;
     yrs.forEach(function(yr){
       fb.ref(_rosterFbBase()+'/'+yr).once('value').then(function(snap){
         _merge(yr,snap.val());
-        remaining--; if(remaining===0&&cb)cb(ok);
+        remaining--;
+        if(remaining===0){
+          if(typeof DIAGPANEL!=='undefined')DIAGPANEL.record('名單同步','完成，花了'+(Date.now()-_diagT0)+'ms');
+          if(cb)cb(ok);
+        }
       }).catch(function(){
-        ok=false; remaining--; if(remaining===0&&cb)cb(ok);
+        ok=false; remaining--;
+        if(remaining===0){
+          if(typeof DIAGPANEL!=='undefined')DIAGPANEL.record('名單同步','失敗，花了'+(Date.now()-_diagT0)+'ms');
+          if(cb)cb(ok);
+        }
       });
     });
   }
@@ -28770,7 +28782,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130070328--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130071527--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
@@ -28816,12 +28828,20 @@ document.addEventListener('DOMContentLoaded',function(){
   function checkVersion(){
     if(_checking||_shown||!_curBuild)return;
     _checking=true;
+    /* 暫時除錯用：這裡每2分鐘會整份下載 index.html（2MB+）比對版本號，
+       網路差的時候這個下載本身可能要花好幾秒——量一下花多久，卡頓時
+       方便比對是不是撞上這個。見 DIAGPANEL，問題抓到後可以拿掉。 */
+    var _diagT0=Date.now();
     fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.text();}).then(function(txt){
       _checking=false;
+      if(typeof DIAGPANEL!=='undefined')DIAGPANEL.record('版本檢查','下載比對花了'+(Date.now()-_diagT0)+'ms');
       var m=txt.match(/var BUILD='([^']+)'/);
       if(!m||!m[1]||m[1].indexOf('BUILD_TS')>-1)return;
       if(m[1]!==_curBuild)showBanner();
-    }).catch(function(){_checking=false;});
+    }).catch(function(){
+      _checking=false;
+      if(typeof DIAGPANEL!=='undefined')DIAGPANEL.record('版本檢查','下載失敗，花了'+(Date.now()-_diagT0)+'ms');
+    });
   }
   /* 2026-10-30 原本只是頂端一條細細的橫幅，老師常常沒注意到、一直沒點
      就忘記了。改成跳正中間的視窗，比較不容易錯過；但還是不強制自動
@@ -28851,6 +28871,97 @@ document.addEventListener('DOMContentLoaded',function(){
      舊分頁的情況，等五分鐘才提醒太慢了），之後固定每2分鐘再檢查一次。 */
   setTimeout(checkVersion,20*1000);
   setInterval(checkVersion,2*60*1000);
+})();
+</script>
+
+<script>
+/* ════ 暫時診斷工具：抓「整個系統不定時卡頓幾秒」的真正原因 ════
+   2026-11-30：好幾位老師都反應系統偶爾會卡頓幾秒才有反應，不確定是
+   卡在哪一步。這裡做兩件事：
+   1) 用 requestAnimationFrame 連續量「這一輪畫面更新」跟「上一輪」中間
+      實際經過的時間——正常應該每次都在幾十毫秒內，如果中間卡超過
+      500ms，代表主執行緒被某個同步工作整個佔住了，不管是哪個模組造成
+      的都量得到，不用先猜是誰。
+   2) 幫幾個本來就可疑、要連網路的流程（名單同步 forceSync、版本檢查
+      checkVersion）量各自花多久，卡頓發生時方便比對是不是剛好撞在一起。
+   畫面右上角一個小小的碼表圖示，有記錄到卡頓時間就跳個紅色數字；點一下
+   展開看詳細記錄，可以直接複製整段傳給開發者看。這是暫時的除錯小工具，
+   抓到真正原因之後會整段拿掉，不是正式功能。 */
+var DIAGPANEL=(function(){
+  var log=[];
+  var MAX=15;
+  function fmtTime(ts){
+    var d=new Date(ts);
+    var p2=function(n){return (n<10?'0':'')+n;};
+    return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());
+  }
+  function record(kind,detail){
+    log.unshift({t:Date.now(),kind:kind,detail:detail});
+    if(log.length>MAX)log.length=MAX;
+    _renderBadge();
+  }
+  record('開機','頁面開始執行診斷');
+
+  var lastFrame=performance.now();
+  function frameLoop(now){
+    var gap=now-lastFrame;
+    if(gap>500)record('卡頓','畫面卡住了約'+Math.round(gap)+'ms（主執行緒被佔住，不確定是誰）');
+    lastFrame=now;
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+
+  function _panelHTML(){
+    if(!log.length)return '<div style="color:#999;">還沒有記錄</div>';
+    return log.map(function(e){
+      var c=(e.kind==='卡頓')?'#c0392b':'#2d3057';
+      return '<div style="padding:4px 0;border-bottom:1px solid #eee;"><b style="color:'+c+';">'+fmtTime(e.t)+' ['+e.kind+']</b><br>'+e.detail+'</div>';
+    }).join('');
+  }
+  function _copyText(){
+    return log.map(function(e){return fmtTime(e.t)+' ['+e.kind+'] '+e.detail;}).join('\n');
+  }
+  var _open=false;
+  function _renderBody(){
+    var p=document.getElementById('diagPanelBody');
+    if(p)p.innerHTML=_panelHTML();
+  }
+  function _renderBadge(){
+    var b=document.getElementById('diagBadgeCount');
+    if(b)b.textContent=log.filter(function(e){return e.kind==='卡頓';}).length;
+    if(_open)_renderBody();
+  }
+  function copyLog(){
+    var txt=_copyText();
+    try{
+      navigator.clipboard.writeText(txt).then(function(){alert('已複製，可以貼給開發者');});
+    }catch(e){
+      prompt('手動選取並複製這段文字：',txt);
+    }
+  }
+  function _buildUI(){
+    var wrap=document.createElement('div');
+    wrap.id='diagPanelWrap';
+    wrap.style.cssText='position:fixed;top:10px;right:10px;z-index:99999;font-family:"Noto Sans TC",sans-serif;';
+    wrap.innerHTML=
+      '<div id="diagBadge" style="width:34px;height:34px;border-radius:50%;background:rgba(45,48,87,.72);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);position:relative;">'+
+        '⏱️<span id="diagBadgeCount" style="position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 5px;min-width:14px;text-align:center;">0</span>'+
+      '</div>'+
+      '<div id="diagPanelBody" style="display:none;margin-top:6px;width:250px;max-height:300px;overflow-y:auto;background:#fff;border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:10.5px;color:#333;box-shadow:0 6px 20px rgba(0,0,0,.2);"></div>'+
+      '<button id="diagCopyBtn" style="display:none;margin-top:6px;width:100%;padding:6px;border:none;border-radius:8px;background:#2d3057;color:#fff;font-size:11px;cursor:pointer;">複製記錄</button>';
+    document.body.appendChild(wrap);
+    document.getElementById('diagBadge').onclick=function(){
+      _open=!_open;
+      document.getElementById('diagPanelBody').style.display=_open?'block':'none';
+      document.getElementById('diagCopyBtn').style.display=_open?'block':'none';
+      if(_open)_renderBody();
+    };
+    document.getElementById('diagCopyBtn').onclick=copyLog;
+  }
+  if(document.body)_buildUI();
+  else document.addEventListener('DOMContentLoaded',_buildUI);
+
+  return {record:record};
 })();
 </script>
 
