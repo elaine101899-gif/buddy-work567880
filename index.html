@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261129201437';
+  var BUILD='20261129202101';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -3289,9 +3289,37 @@ function _authGateLogout(){
 var ROSTER=(function(){
   var base={}; /* 內建底稿的深拷貝快照，合併時不會被越疊越多 */
   var attached={};
+  /* 2026-11-29：原本每次打開App，畫面第一眼永遠是「部署當下」寫死在
+     HTML裡的舊名單（window._asrPreload{yr}），要等雲端 forceSync 真正
+     抓回來、_merge()算完才會換成正確版本——這中間那幾秒的「等待」是
+     使用者反應「點進適性頁要等才變新名單」的根本原因，不管是版本更新
+     撞期還是假日網路壅塞，只要雲端還沒回來，畫面就一定是舊的。
+     改成：把每次 _merge() 算出來的正確結果也存一份到 localStorage，
+     下次開頁面時，趁雲端資料還沒回來的這段空檔，先把上次「已經算對」
+     的結果墊上去頂著畫面，比寫死的舊底稿更新——多數時候名單根本沒變，
+     使用者就完全不會感覺到在等待；只有真的有異動時，才會在雲端資料
+     回來後再更新一次畫面。注意：_computeRoster() 疊加雲端差異用的
+     base[yr]一定要是「原始底稿」，不能是已經疊過一次雲端差異的快取
+     結果，不然同一筆異動會重複疊加算錯，所以這裡要在覆蓋
+     window._asrPreload{yr} 之前，先把真正的原始底稿另外存一份
+     （_staticBase），_snapshotBase() 改成認這份，不要認可能已經被
+     換成快取結果的全域變數。 */
+  var _staticBase={};
+  (function _primeFromCache(){
+    ['114','115'].forEach(function(yr){
+      _staticBase[yr]=window['_asrPreload'+yr];
+      try{
+        var raw=localStorage.getItem(_ckey('rosterCache_'+yr));
+        if(raw){
+          var cached=JSON.parse(raw);
+          if(cached&&cached.teachers)window['_asrPreload'+yr]=cached;
+        }
+      }catch(e){}
+    });
+  })();
   function _snapshotBase(){
     ['114','115'].forEach(function(yr){
-      var src=window['_asrPreload'+yr];
+      var src=_staticBase[yr];
       if(src)base[yr]=JSON.parse(JSON.stringify(src));
     });
   }
@@ -3457,6 +3485,9 @@ var ROSTER=(function(){
     var result=_computeRoster(yr,cloud,_todayISO());
     if(!result)return;
     window['_asrPreload'+yr]=result;
+    /* 把這次算對的結果存起來，給下次開頁面時當「上次已知正確」的暫時墊檔，
+       見上面 _primeFromCache()。只存這家公司自己的版本，見 _ckey。 */
+    try{localStorage.setItem(_ckey('rosterCache_'+yr),JSON.stringify(result));}catch(e){}
     if(typeof refreshSigners==='function')refreshSigners();
     /* 適齡適性記錄有自己的一份 asrDB.teachers/children 快照（在切換學期那一刻複製），
        雲端資料若比那個時間點晚到（手機網路較慢時常見），要主動補進目前畫面，
@@ -28729,7 +28760,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129201437--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129202101--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
