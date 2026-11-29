@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261129202101';
+  var BUILD='20261130070328';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -3485,9 +3485,19 @@ var ROSTER=(function(){
     var result=_computeRoster(yr,cloud,_todayISO());
     if(!result)return;
     window['_asrPreload'+yr]=result;
-    /* 把這次算對的結果存起來，給下次開頁面時當「上次已知正確」的暫時墊檔，
-       見上面 _primeFromCache()。只存這家公司自己的版本，見 _ckey。 */
-    try{localStorage.setItem(_ckey('rosterCache_'+yr),JSON.stringify(result));}catch(e){}
+    /* 2026-11-30：把這次算對的結果存起來，給下次開頁面時當「上次已知
+       正確」的暫時墊檔（見上面 _primeFromCache()）。但 JSON.stringify
+       整份名單（含每個老師底下所有小孩）＋localStorage.setItem 都是
+       同步、會卡住主執行緒的動作——原本寫在這裡、緊接在算完 result
+       之後，會卡在下面 refreshSigners()／ASR.refreshRoster()／
+       DIARY.refreshIfOpen() 這一串「畫面真正更新」的呼叫之前，等於
+       名單越大、存檔越慢，使用者感覺到的「整個系統要停頓幾秒新資料
+       才會進來」就越明顯。改成用 setTimeout 延到下一輪事件循環再存，
+       讓畫面更新先跑完，存檔這個單純是「備份給下次用」的動作留到
+       背景、使用者感覺不到的時候再做。 */
+    setTimeout(function(){
+      try{localStorage.setItem(_ckey('rosterCache_'+yr),JSON.stringify(result));}catch(e){}
+    },0);
     if(typeof refreshSigners==='function')refreshSigners();
     /* 適齡適性記錄有自己的一份 asrDB.teachers/children 快照（在切換學期那一刻複製），
        雲端資料若比那個時間點晚到（手機網路較慢時常見），要主動補進目前畫面，
@@ -28760,7 +28770,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129202101--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130070328--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
