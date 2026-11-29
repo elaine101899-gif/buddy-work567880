@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261129144451';
+  var BUILD='20261129201023';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -3006,7 +3006,13 @@ var WEEK_SONGS={
   '115_2_1':'audio/xiaoyouchai.mp3','115_2_2':'audio/xiaoyouchai.mp3',
   '115_2_3':'audio/nijiazainali.mp3','115_2_4':'audio/nijiazainali.mp3','115_2_5':'audio/nijiazainali.mp3',
   '115_2_6':'audio/qiutiandege.mp3','115_2_7':'audio/qiutiandege.mp3',
-  '115_2_8':'audio/raozhesenlin.mp3','115_2_9':'audio/raozhesenlin.mp3'
+  '115_2_8':'audio/raozhesenlin.mp3','115_2_9':'audio/raozhesenlin.mp3',
+  /* 第3主題「小企鵝的溜冰鞋」：第4週(聖誕合集)、第8-9週(海洋世界)還沒拿到
+     音檔，先不填，等拿到再補。 */
+  '115_3_1':'audio/xuehuabaixuehualuo.mp3','115_3_2':'audio/xuehuabaixuehualuo.mp3',
+  '115_3_3':'audio/xiaopuman.mp3',
+  '115_3_5':'audio/xuedizhimeng.mp3','115_3_6':'audio/xuedizhimeng.mp3',
+  '115_3_7':'audio/keaixiaoqie.mp3'
 };
 /* 每週歌曲旁邊的「跳舞示範影片」，key 跟 WEEK_SONGS 同一套（學年_主題_週次），
    檔案放在 video/ 資料夾（跟著網站一起部署）。老師點歌曲旁邊的影片鈕，
@@ -28698,7 +28704,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129144451--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129201023--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
