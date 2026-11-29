@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261129201023';
+  var BUILD='20261129201437';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -24465,13 +24465,39 @@ var TEACHSYNC=(function(){
     attachFb();
   }
   function save(){try{localStorage.setItem('teachSyncDB',JSON.stringify(db));}catch(e){}}
+  /* 2026-11-29：原本 fb.ref(...).set(val) 完全沒傳 callback，網路不穩
+     （假日大家同時連線那種狀況）時寫入可能靜默失敗——本機 db.items 跟
+     localStorage 都已經存了新內容，畫面當下看起來正常，但雲端那筆沒真的
+     寫進去。之後只要 attachFb() 的 .on('value') 監聽器再收到一次快照
+     （例如別人改了別的欄位、或單純重新整理頁面重新連線），從雲端抓回來
+     的還是沒蓋到的舊內容，會把本機剛剛的編輯蓋掉，變成「組長改完一轉身
+     又不見了」。改成跟 ASR 照片那段一樣：失敗重試一次，兩次都失敗才
+     跳出提醒，至少讓組長知道要檢查網路、不要以為已經存好了。 */
+  function _pushWithRetry(path,val,retryCount){
+    var fb=_fbInit();
+    if(!fb)return;
+    var done=false;
+    var fail=function(){
+      if(retryCount<1){setTimeout(function(){_pushWithRetry(path,val,retryCount+1);},4000);}
+      else if(typeof _xbdDB!=='undefined'){_xbdDB.showErr('⚠️ 課程內容同步到雲端失敗，請檢查網路連線後重新編輯一次這一筆，不然可能會被其他裝置的舊資料蓋回去');}
+    };
+    var timer=setTimeout(function(){if(done)return;done=true;fail();},10000);
+    try{
+      fb.ref(path).set(val,function(err){
+        if(done)return;done=true;clearTimeout(timer);
+        if(err)fail();
+      });
+    }catch(e){
+      if(done)return;done=true;clearTimeout(timer);
+      fail();
+    }
+  }
   function pushField(actEl,field,val){
     var id=actId(actEl);
     if(!db.items[id])db.items[id]={};
     db.items[id][field]=val;
     save();
-    var fb=_fbInit();
-    if(fb)fb.ref('xiaobuddyClean/teachSync/'+id+'/'+field).set(val);
+    _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/'+field,val,0);
     /* 課程領域/名稱一改，立刻叫王國（點點）去比對已經存檔的適性記錄，
        有落差直接自動修正，不用等老師自己發現、或等誰哪天打開王國才抓到——
        免得老師都已經傳去 Google 雲端了才發現要重傳一次。 */
@@ -24484,8 +24510,7 @@ var TEACHSYNC=(function(){
     if(!db.items[id])db.items[id]={};
     db.items[id].mats=matsArr;
     save();
-    var fb=_fbInit();
-    if(fb)fb.ref('xiaobuddyClean/teachSync/'+id+'/mats').set(matsArr);
+    _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/mats',matsArr,0);
   }
   load();
   return{load:load,apply:apply,pushField:pushField,pushMats:pushMats,getDB:function(){return db;}};
@@ -28704,7 +28729,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129201023--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129201437--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
