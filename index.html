@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261127121020';
+  var BUILD='20261129144451';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -7868,9 +7868,34 @@ function _pushAsrReport(key,retryCount){
     clearTimeout(timer);
     if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1);},4000);
   }
-  /* 照片走獨立路徑、獨立推送，失敗不影響文字內容已經存成功這件事 */
-  if(rep.photos&&Object.keys(rep.photos).length){
-    try{fb.ref('xiaobuddyClean/asr/photos/'+key).set(rep.photos);}catch(e2){}
+  /* 照片走獨立路徑、獨立推送，失敗不影響文字內容已經存成功這件事。
+     2026-11-29：這裡原本完全沒有失敗處理——.set() 連第二個參數(callback)
+     都沒傳，網路不穩或照片太大寫入逾時時會整個靜默失敗，老師自己的
+     手機本機還留著照片所以看起來正常，但其他裝置（組長、園長）打開
+     同一份紀錄用 _fetchAsrPhotos() 去雲端抓，永遠抓不到，變成「老師說
+     存好了，組長打開卻沒有照片」。改成跟上面文字那段一樣，失敗時重試
+     一次，兩次都失敗才真的放棄，並跳出提示讓老師知道要檢查網路、
+     重新按一次儲存，不要誤以為已經存好了。 */
+  _pushAsrPhotos(key,rep.photos,0);
+}
+function _pushAsrPhotos(key,photos,retryCount){
+  if(!photos||!Object.keys(photos).length)return;
+  var fb=_fbInit();
+  if(!fb)return;
+  var done=false;
+  var fail=function(){
+    if(retryCount<1){setTimeout(function(){_pushAsrPhotos(key,photos,retryCount+1);},4000);}
+    else if(typeof _xbdDB!=='undefined'){_xbdDB.showErr('⚠️ 照片同步到雲端失敗，其他裝置可能看不到這份照片，請檢查網路連線後重新按一次「儲存」');}
+  };
+  var timer=setTimeout(function(){if(done)return;done=true;fail();},12000);
+  try{
+    fb.ref('xiaobuddyClean/asr/photos/'+key).set(photos,function(err){
+      if(done)return;done=true;clearTimeout(timer);
+      if(err)fail();
+    });
+  }catch(e2){
+    if(done)return;done=true;clearTimeout(timer);
+    fail();
   }
 }
 /* 打開某個孩子某一週的表單時才呼叫：只抓這一筆的照片，不會把整批資料載進來 */
@@ -7991,24 +8016,28 @@ var ASR = (function() {
     rdrT();
   }
   function refreshRoster(){
-    /* setYrTh() 只在切換學期那一刻把 _asrPreload 複製進 asrDB，
-       之後雲端（ROSTER）才到的新增老師/幼兒不會自動反映進來，
-       這裡讓 ROSTER 合併完成時可以呼叫，把差異補進目前畫面。
-       同樣要用 rosterAll()（不篩入園/離園日期），理由跟 resetForCompany() 一樣。 */
+    /* 2026-11-29：原本這裡只「補新的」（雲端多出來的老師/幼兒才加進
+       asrDB），刪除、改班、升班這類「雲端資料變了」的情況完全不會反映
+       進畫面，因為已經存在 asrDB 裡的舊項目永遠不會被換掉或移除。使用者
+       反應「適性小朋友卡片一點進去就是舊名單」就是這個——ROSTER 那邊
+       已經算出最新、正確的名單（result，見 _merge），但這裡只挑缺的補，
+       沒有整批換成最新版本。改成跟 resetForCompany() 一樣直接整批覆蓋，
+       這樣老師被刪除、小孩換班/升班，畫面都會跟著雲端最新狀態走，不用
+       使用者自己發現不對再去點「立即同步」。 */
     var pl=(typeof ROSTER!=='undefined'&&ROSTER.rosterAll&&ROSTER.rosterAll(selYear))||window['_asrPreload'+selYear]||{};
-    if(pl.teachers){
-      var tIds={}; asrDB.teachers.forEach(function(t){tIds[t.id]=true;});
-      pl.teachers.forEach(function(t){ if(!tIds[t.id]){asrDB.teachers.push(t);tIds[t.id]=true;} });
-    }
-    if(pl.children){
-      Object.keys(pl.children).forEach(function(tid){
-        if(!asrDB.children[tid])asrDB.children[tid]=[];
-        var cIds={}; asrDB.children[tid].forEach(function(c){cIds[c.id]=true;});
-        (pl.children[tid]||[]).forEach(function(c){ if(!cIds[c.id]){asrDB.children[tid].push(c);cIds[c.id]=true;} });
-      });
-    }
+    if(pl.teachers)asrDB.teachers=pl.teachers.slice();
+    if(pl.children)asrDB.children=JSON.parse(JSON.stringify(pl.children));
     rdrT();
-    if(selT)rdrC();
+    /* 目前選取的老師如果已經不在最新名單裡（被刪除/移除），收掉下面的
+       幼兒卡片區塊，避免畫面卡在一個已經不存在的老師身上。 */
+    var stillThere=asrDB.teachers.some(function(t){return t.id===selT;});
+    if(selT&&!stillThere){
+      selT=null;selC=null;
+      var childSec=document.getElementById('childSec'); if(childSec)childSec.style.display='none';
+      var weekSec=document.getElementById('weekSec'); if(weekSec)weekSec.style.display='none';
+    } else if(selT){
+      rdrC();
+    }
   }
   function rdrT(){
     var g=document.getElementById('teacherGrid');
@@ -28669,7 +28698,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261127121020--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261129144451--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
