@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261130112047';
+  var BUILD='20261130131226';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -8082,8 +8082,21 @@ var ASR = (function() {
        已經算出最新、正確的名單（result，見 _merge），但這裡只挑缺的補，
        沒有整批換成最新版本。改成跟 resetForCompany() 一樣直接整批覆蓋，
        這樣老師被刪除、小孩換班/升班，畫面都會跟著雲端最新狀態走，不用
-       使用者自己發現不對再去點「立即同步」。 */
-    var pl=(typeof ROSTER!=='undefined'&&ROSTER.rosterAll&&ROSTER.rosterAll(selYear))||window['_asrPreload'+selYear]||{};
+       使用者自己發現不對再去點「立即同步」。
+       2026-11-30 修正：改成整批覆蓋後出現新問題——編輯老師存檔（例如
+       把班級從寶寶班改成爬爬班）時，okT()先把 asrDB.teachers 改好，
+       接著 ROSTER.updateTeacher() 把 Firebase 寫入丟出去(非同步、還沒
+       回來)、同時樂觀更新 window._asrPreload{yr} 之後，立刻呼叫這裡；
+       但這裡原本優先呼叫 ROSTER.rosterAll() 重新「現算」一次，用的是
+       _computeRoster(yr, lastCloud[yr], ...) —— lastCloud[yr] 是上一次
+       雲端監聽器/forceSync 收到的舊快照，Firebase 的寫入回呼這時候還沒
+       觸發、lastCloud 還沒更新，現算出來的還是改之前的舊班級，整批覆蓋
+       剛剛存好的 asrDB.teachers，變成「存檔後馬上跳回舊的」。
+       window._asrPreload{yr} 在「_merge() 算完」跟「每個樂觀更新函式」
+       都會同步寫入，一定不會比 rosterAll() 現算的更舊，改成優先讀這個，
+       不要優先重新現算，兩邊資料一致時結果一樣，但能避免這種「現算用到
+       還沒回來的舊雲端快照」的競態。 */
+    var pl=window['_asrPreload'+selYear]||(typeof ROSTER!=='undefined'&&ROSTER.rosterAll&&ROSTER.rosterAll(selYear))||{};
     if(pl.teachers)asrDB.teachers=pl.teachers.slice();
     if(pl.children)asrDB.children=JSON.parse(JSON.stringify(pl.children));
     rdrT();
@@ -28782,7 +28795,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130112047--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130131226--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
