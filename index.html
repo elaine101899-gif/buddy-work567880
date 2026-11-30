@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261130075037';
+  var BUILD='20261130094141';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -2909,6 +2909,33 @@ document.addEventListener('DOMContentLoaded',function(){
 <!-- 2026-11-30：暫時除錯用的純HTML小橫幅（不靠JS動態產生，純粹測試
      「新版本的畫面元素到底有沒有顯示出來」），抓完卡頓原因後會拿掉。 -->
 <div style="position:fixed;top:0;left:0;right:0;z-index:9999999;background:#2d8f4e;color:#fff;font-size:11px;text-align:center;padding:3px 0;font-family:sans-serif;">診斷版本測試中・如果看得到這行字請告訴開發者</div>
+<script>
+/* 2026-11-30：暫時測試用，確認「用JS動態加畫面元素」這件事本身在這台
+   裝置上有沒有用——放在畫面正中間、顏色極亮、不依賴任何特殊CSS語法，
+   排除掉上面安全區域/z-index那些比較複雜的變因。抓完問題後會拿掉。 */
+(function(){
+  try{
+    var t=document.createElement('div');
+    t.id='jsTestBox';
+    t.textContent='JS測試方塊・看得到請告訴開發者';
+    t.style.position='fixed';
+    t.style.top='200px';
+    t.style.left='20px';
+    t.style.right='20px';
+    t.style.zIndex='9999998';
+    t.style.background='red';
+    t.style.color='#fff';
+    t.style.padding='14px';
+    t.style.textAlign='center';
+    t.style.fontSize='14px';
+    t.style.fontFamily='sans-serif';
+    t.style.borderRadius='8px';
+    document.body.appendChild(t);
+  }catch(e){
+    try{document.title='JS錯誤:'+e;}catch(e2){}
+  }
+})();
+</script>
 
 <!-- 2026-10-30 新增：提醒的讀取遮罩／跳出視窗故意放在 body 最外層、
      不屬於任何一個 .pg 頁面——放在首頁(pg-home)裡面的話，重新整理頁面
@@ -28786,7 +28813,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130075037--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130094141--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
