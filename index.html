@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261130100351';
+  var BUILD='20261130112047';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -28782,7 +28782,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130100351--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130112047--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
@@ -28939,35 +28939,94 @@ var DIAGPANEL=(function(){
       prompt('手動選取並複製這段文字：',txt);
     }
   }
+  /* 2026-11-30：上一版用 innerHTML 塞一整串字串（裡面還包著一個emoji）
+     還是不會顯示，跟唯一確定在這台裝置上有效的「紅色測試方塊」比，
+     那個方塊完全沒用 innerHTML、也沒有emoji，純粹逐一 createElement／
+     textContent／style屬性。這裡改成照抄同一套最保守的寫法，把
+     innerHTML跟emoji都拿掉，降低任何編碼或解析上的風險。 */
   function _buildUI(){
     var wrap=document.createElement('div');
     wrap.id='diagPanelWrap';
-    /* 2026-11-30：原本用 cssText 塞一整串、top 用 calc()+env() 組出來，
-       結果整個方塊完全不會顯示——用跟後來測試成功的紅色方塊一樣「逐個
-       設定 style 屬性＋純數字 px」的寫法排除掉，才發現就是 calc()+env()
-       這個組合在這台裝置上讓 top 直接失效（沒有安全fallback，整條
-       cssText 裡這個屬性解析不出來，元素就跑去頁面最下面看不到了）。
-       改成固定 px，z-index 也拉到比全站最高的 1000000 還高，避免被
-       authGateOv 那類全螢幕遮罩蓋住。 */
     wrap.style.position='fixed';
     wrap.style.top='70px';
     wrap.style.right='10px';
     wrap.style.zIndex='9999998';
-    wrap.style.fontFamily='"Noto Sans TC",sans-serif';
-    wrap.innerHTML=
-      '<div id="diagBadge" style="width:34px;height:34px;border-radius:50%;background:rgba(45,48,87,.72);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);position:relative;">'+
-        '⏱️<span id="diagBadgeCount" style="position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 5px;min-width:14px;text-align:center;">0</span>'+
-      '</div>'+
-      '<div id="diagPanelBody" style="display:none;margin-top:6px;width:250px;max-height:300px;overflow-y:auto;background:#fff;border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:10.5px;color:#333;box-shadow:0 6px 20px rgba(0,0,0,.2);"></div>'+
-      '<button id="diagCopyBtn" style="display:none;margin-top:6px;width:100%;padding:6px;border:none;border-radius:8px;background:#2d3057;color:#fff;font-size:11px;cursor:pointer;">複製記錄</button>';
+    wrap.style.fontFamily='sans-serif';
+
+    var badge=document.createElement('div');
+    badge.id='diagBadge';
+    badge.textContent='DBG';
+    badge.style.width='40px';
+    badge.style.height='40px';
+    badge.style.borderRadius='50%';
+    badge.style.background='#2d3057';
+    badge.style.color='#fff';
+    badge.style.display='flex';
+    badge.style.alignItems='center';
+    badge.style.justifyContent='center';
+    badge.style.fontSize='11px';
+    badge.style.fontWeight='bold';
+    badge.style.cursor='pointer';
+    badge.style.boxShadow='0 2px 8px rgba(0,0,0,.4)';
+    badge.style.position='relative';
+
+    var count=document.createElement('span');
+    count.id='diagBadgeCount';
+    count.textContent='0';
+    count.style.position='absolute';
+    count.style.top='-4px';
+    count.style.right='-4px';
+    count.style.background='red';
+    count.style.color='#fff';
+    count.style.borderRadius='999px';
+    count.style.fontSize='10px';
+    count.style.fontWeight='bold';
+    count.style.padding='1px 5px';
+    count.style.minWidth='14px';
+    count.style.textAlign='center';
+    badge.appendChild(count);
+
+    var body=document.createElement('div');
+    body.id='diagPanelBody';
+    body.style.display='none';
+    body.style.marginTop='6px';
+    body.style.width='250px';
+    body.style.maxHeight='300px';
+    body.style.overflowY='auto';
+    body.style.background='#fff';
+    body.style.border='1px solid #ddd';
+    body.style.borderRadius='10px';
+    body.style.padding='8px 10px';
+    body.style.fontSize='10.5px';
+    body.style.color='#333';
+    body.style.boxShadow='0 6px 20px rgba(0,0,0,.2)';
+
+    var copyBtn=document.createElement('button');
+    copyBtn.id='diagCopyBtn';
+    copyBtn.textContent='複製記錄';
+    copyBtn.style.display='none';
+    copyBtn.style.marginTop='6px';
+    copyBtn.style.width='100%';
+    copyBtn.style.padding='6px';
+    copyBtn.style.border='none';
+    copyBtn.style.borderRadius='8px';
+    copyBtn.style.background='#2d3057';
+    copyBtn.style.color='#fff';
+    copyBtn.style.fontSize='11px';
+    copyBtn.style.cursor='pointer';
+
+    wrap.appendChild(badge);
+    wrap.appendChild(body);
+    wrap.appendChild(copyBtn);
     document.body.appendChild(wrap);
-    document.getElementById('diagBadge').onclick=function(){
+
+    badge.onclick=function(){
       _open=!_open;
-      document.getElementById('diagPanelBody').style.display=_open?'block':'none';
-      document.getElementById('diagCopyBtn').style.display=_open?'block':'none';
+      body.style.display=_open?'block':'none';
+      copyBtn.style.display=_open?'block':'none';
       if(_open)_renderBody();
     };
-    document.getElementById('diagCopyBtn').onclick=copyLog;
+    copyBtn.onclick=copyLog;
   }
   if(document.body)_buildUI();
   else document.addEventListener('DOMContentLoaded',_buildUI);
