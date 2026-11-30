@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261130094141';
+  var BUILD='20261130100351';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -2905,37 +2905,6 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 </head>
 <body>
-
-<!-- 2026-11-30：暫時除錯用的純HTML小橫幅（不靠JS動態產生，純粹測試
-     「新版本的畫面元素到底有沒有顯示出來」），抓完卡頓原因後會拿掉。 -->
-<div style="position:fixed;top:0;left:0;right:0;z-index:9999999;background:#2d8f4e;color:#fff;font-size:11px;text-align:center;padding:3px 0;font-family:sans-serif;">診斷版本測試中・如果看得到這行字請告訴開發者</div>
-<script>
-/* 2026-11-30：暫時測試用，確認「用JS動態加畫面元素」這件事本身在這台
-   裝置上有沒有用——放在畫面正中間、顏色極亮、不依賴任何特殊CSS語法，
-   排除掉上面安全區域/z-index那些比較複雜的變因。抓完問題後會拿掉。 */
-(function(){
-  try{
-    var t=document.createElement('div');
-    t.id='jsTestBox';
-    t.textContent='JS測試方塊・看得到請告訴開發者';
-    t.style.position='fixed';
-    t.style.top='200px';
-    t.style.left='20px';
-    t.style.right='20px';
-    t.style.zIndex='9999998';
-    t.style.background='red';
-    t.style.color='#fff';
-    t.style.padding='14px';
-    t.style.textAlign='center';
-    t.style.fontSize='14px';
-    t.style.fontFamily='sans-serif';
-    t.style.borderRadius='8px';
-    document.body.appendChild(t);
-  }catch(e){
-    try{document.title='JS錯誤:'+e;}catch(e2){}
-  }
-})();
-</script>
 
 <!-- 2026-10-30 新增：提醒的讀取遮罩／跳出視窗故意放在 body 最外層、
      不屬於任何一個 .pg 頁面——放在首頁(pg-home)裡面的話，重新整理頁面
@@ -28813,7 +28782,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130094141--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130100351--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
@@ -28973,10 +28942,18 @@ var DIAGPANEL=(function(){
   function _buildUI(){
     var wrap=document.createElement('div');
     wrap.id='diagPanelWrap';
-    /* 2026-11-30：手機上原本 top:10px 太靠近螢幕最上緣，會被手機系統自己的
-       狀態列(時間/訊號/電量那排)整個蓋住看不到，改用 env(safe-area-inset-top)
-       再往下加一點，確保躲開狀態列跟瀏海/動態島。 */
-    wrap.style.cssText='position:fixed;top:calc(50px + env(safe-area-inset-top,0px));right:10px;z-index:99999;font-family:"Noto Sans TC",sans-serif;';
+    /* 2026-11-30：原本用 cssText 塞一整串、top 用 calc()+env() 組出來，
+       結果整個方塊完全不會顯示——用跟後來測試成功的紅色方塊一樣「逐個
+       設定 style 屬性＋純數字 px」的寫法排除掉，才發現就是 calc()+env()
+       這個組合在這台裝置上讓 top 直接失效（沒有安全fallback，整條
+       cssText 裡這個屬性解析不出來，元素就跑去頁面最下面看不到了）。
+       改成固定 px，z-index 也拉到比全站最高的 1000000 還高，避免被
+       authGateOv 那類全螢幕遮罩蓋住。 */
+    wrap.style.position='fixed';
+    wrap.style.top='70px';
+    wrap.style.right='10px';
+    wrap.style.zIndex='9999998';
+    wrap.style.fontFamily='"Noto Sans TC",sans-serif';
     wrap.innerHTML=
       '<div id="diagBadge" style="width:34px;height:34px;border-radius:50%;background:rgba(45,48,87,.72);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);position:relative;">'+
         '⏱️<span id="diagBadgeCount" style="position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 5px;min-width:14px;text-align:center;">0</span>'+
