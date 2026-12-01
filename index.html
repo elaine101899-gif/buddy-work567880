@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201173307';
+  var BUILD='20261202065829';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -3289,6 +3289,14 @@ function _authGateLogout(){
 var ROSTER=(function(){
   var base={}; /* 內建底稿的深拷貝快照，合併時不會被越疊越多 */
   var attached={};
+  /* 2026-12-01：長期架構調整——_computeRoster() 原本每次被呼叫都把
+     底稿＋雲端異動從頭重新兜一次，完全沒有快取，這是今天一整天修的
+     一連串bug（慢、編輯存檔後跳回舊的、換公司名單混在一起…）追到底
+     的共同根本原因。改成把算好的結果存起來（用 yr+asOfDate+mode 當
+     key），只要底稿或雲端資料有任何異動就整包清空重算，不用每次都
+     重新兜一次。詳見 _computeRoster() 跟 _invalidate()。 */
+  var _rosterCache={}; /* _rosterCache[yr] = { 'asOfDate|mode': 算好的結果 } */
+  function _invalidate(yr){ _rosterCache[yr]={}; }
   /* 2026-11-29：原本每次打開App，畫面第一眼永遠是「部署當下」寫死在
      HTML裡的舊名單（window._asrPreload{yr}），要等雲端 forceSync 真正
      抓回來、_merge()算完才會換成正確版本——這中間那幾秒的「等待」是
@@ -3330,6 +3338,10 @@ var ROSTER=(function(){
     ['114','115'].forEach(function(yr){
       var src=_staticBaseFor(yr);
       if(src)base[yr]=JSON.parse(JSON.stringify(src));
+      /* 底稿換了（通常是換公司），舊的快取結果是用舊底稿算出來的，
+         一定要跟著清掉，不然會出現「已經切到邦比諾，查到的卻還是
+         小布迪算出來的結果」。 */
+      _invalidate(yr);
     });
   }
   /* 名單快照的核心運算，抽成獨立函式、用 asOfDate 參數化：預設傳今天的日期字串
@@ -3342,7 +3354,7 @@ var ROSTER=(function(){
      'billable'＝只跳過「入園日還沒到」這一條，但還是套用「已經離園」
      這一條（rosterBillable，給月費單這種「要提前跟還沒入園的新生收費，
      但已經離園的孩子不該再出現」的場景用）。 */
-  function _computeRoster(yr,cloud,asOfDate,mode){
+  function _computeRosterRaw(yr,cloud,asOfDate,mode){
     var b=base[yr];
     if(!b)return null;
     var removedT=(cloud&&cloud.removedTeachers)||{};
@@ -3488,9 +3500,25 @@ var ROSTER=(function(){
     }
     return {teachers:teachers,children:children,removed:b.removed||[]};
   }
+  /* _computeRosterRaw() 本體完全沒動，這裡只是薄薄包一層快取：同一個
+     yr+asOfDate+mode 組合，只要底稿／雲端資料沒有異動過（沒人呼叫
+     _invalidate()），直接回傳上次算好的結果，不用重新兜一次。全站
+     絕大多數查詢都是查「今天、預設模式」這同一組參數，光是這樣就能
+     讓最常見的情況幾乎全部命中快取。 */
+  function _computeRoster(yr,cloud,asOfDate,mode){
+    var key=(asOfDate||'')+'|'+(mode||'');
+    if(_rosterCache[yr]&&_rosterCache[yr][key])return _rosterCache[yr][key];
+    var result=_computeRosterRaw(yr,cloud,asOfDate,mode);
+    if(result){
+      if(!_rosterCache[yr])_rosterCache[yr]={};
+      _rosterCache[yr][key]=result;
+    }
+    return result;
+  }
   var lastCloud={};
   function _merge(yr,cloud){
     lastCloud[yr]=cloud;
+    _invalidate(yr); /* 雲端資料變了，舊的快取結果不能再用 */
     var result=_computeRoster(yr,cloud,_todayISO());
     if(!result)return;
     window['_asrPreload'+yr]=result;
@@ -3606,17 +3634,27 @@ var ROSTER=(function(){
       });
     });
   }
+  /* 2026-12-01：統一所有寫入函式的「樂觀更新」路徑——先把 Firebase
+     實際會寫入的內容同步寫一份到 lastCloud[yr]（跟雲端最終會回傳的
+     形狀一致），再統一呼叫這個函式清快取＋重算、發布到
+     window._asrPreload{yr}。這樣查詢／寫入永遠只認 lastCloud[yr]
+     這一份資料，不會再有「樂觀更新的那份」跟「lastCloud記得的那份」
+     各自不同步的狀況——這正是「編輯存檔後馬上跳回舊的」那類bug的
+     根本解法。 */
+  function _republish(yr){
+    _invalidate(yr);
+    var result=_computeRoster(yr,lastCloud[yr],_todayISO());
+    if(result)window['_asrPreload'+yr]=result;
+    return result;
+  }
   function addTeacher(yr,teacher,cb){
     var fb=_fbInit();
     if(fb)fb.ref(_rosterFbBase()+'/'+yr+'/teachers/'+teacher.id).set(teacher,function(err){ if(cb)cb(!err); });
     else if(cb)cb(false);
-    /* 樂觀更新：不等雲端回應，先讓本機其他模組立刻看到 */
-    var cur=window['_asrPreload'+yr]||{teachers:[],children:{},removed:[]};
-    if(!cur.teachers.some(function(t){return t.id===teacher.id;})){
-      cur.teachers=cur.teachers.concat([teacher]);
-      window['_asrPreload'+yr]=cur;
-      if(typeof refreshSigners==='function')refreshSigners();
-    }
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].teachers)lastCloud[yr].teachers={};
+    lastCloud[yr].teachers[teacher.id]=teacher;
+    if(_republish(yr)&&typeof refreshSigners==='function')refreshSigners();
   }
   /* 更新老師本身的資料（例如調班、補填資格證號），不是新增/刪除。
      patch 裡某個欄位給 null 表示清掉那個欄位（例如把保母證號清空改回相關科系）。 */
@@ -3627,16 +3665,14 @@ var ROSTER=(function(){
       Object.keys(patch).forEach(function(k){fbPatch[k]=(patch[k]===null)?null:patch[k];});
       fb.ref(_rosterFbBase()+'/'+yr+'/teachers/'+teacherId).update(fbPatch,function(err){ if(cb)cb(!err); });
     }else if(cb)cb(false);
-    var cur=window['_asrPreload'+yr];
-    if(cur){
-      cur.teachers=cur.teachers.map(function(t){
-        if(t.id!==teacherId)return t;
-        var merged={};
-        Object.keys(t).forEach(function(k){merged[k]=t[k];});
-        Object.keys(patch).forEach(function(k){if(patch[k]===null)delete merged[k];else merged[k]=patch[k];});
-        return merged;
-      });
-      window['_asrPreload'+yr]=cur;
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].teachers)lastCloud[yr].teachers={};
+    var existing=lastCloud[yr].teachers[teacherId]||{};
+    var merged={};
+    Object.keys(existing).forEach(function(k){merged[k]=existing[k];});
+    Object.keys(patch).forEach(function(k){if(patch[k]===null)delete merged[k];else merged[k]=patch[k];});
+    lastCloud[yr].teachers[teacherId]=merged;
+    if(_republish(yr)){
       if(typeof refreshSigners==='function')refreshSigners();
       if(typeof ASR!=='undefined'&&ASR.refreshRoster)ASR.refreshRoster();
     }
@@ -3645,12 +3681,11 @@ var ROSTER=(function(){
     var fb=_fbInit();
     if(fb)fb.ref(_rosterFbBase()+'/'+yr+'/children/'+teacherId+'/'+child.id).set(child,function(err){ if(cb)cb(!err); });
     else if(cb)cb(false);
-    var cur=window['_asrPreload'+yr]||{teachers:[],children:{},removed:[]};
-    if(!cur.children[teacherId])cur.children[teacherId]=[];
-    if(!cur.children[teacherId].some(function(c){return c.id===child.id;})){
-      cur.children[teacherId]=cur.children[teacherId].concat([child]);
-      window['_asrPreload'+yr]=cur;
-    }
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].children)lastCloud[yr].children={};
+    if(!lastCloud[yr].children[teacherId])lastCloud[yr].children[teacherId]={};
+    lastCloud[yr].children[teacherId][child.id]=child;
+    _republish(yr);
   }
   /* 單純調整幼兒的年齡區間（0-8M/9-15M/13-36M），不動班級。
      只改 children/{teacherId}/{childId}/age 這個葉節點，不用整筆覆蓋。 */
@@ -3658,7 +3693,12 @@ var ROSTER=(function(){
     var fb=_fbInit();
     if(fb)fb.ref(_rosterFbBase()+'/'+yr+'/children/'+teacherId+'/'+childId+'/age').set(age,function(err){ if(cb)cb(!err); });
     else if(cb)cb(false);
-    var cur=window['_asrPreload'+yr];
+    /* 這裡故意不把 {age:age} 這種沒有name的殘缺物件寫進 lastCloud[yr]——
+       _computeRosterRaw() 的 _validCloudChild 會把這種殘缺節點當作不
+       存在（故意的保險，防止「老師小孩全部消失」那個crash重演），寫
+       進去只會被忽略、完全沒用。改成重算完之後單獨在這次重算結果上
+       疊一塊age補丁，跟改之前的做法一樣。 */
+    var cur=_republish(yr);
     if(cur&&cur.children[teacherId]){
       cur.children[teacherId]=cur.children[teacherId].map(function(c){return c.id===childId?Object.assign({},c,{age:age}):c;});
       window['_asrPreload'+yr]=cur;
@@ -3673,12 +3713,11 @@ var ROSTER=(function(){
       fb.ref(_rosterFbBase()+'/'+yr+'/removedTeachers/'+teacherId).set(true,function(err){ if(cb)cb(!err); });
       fb.ref(_rosterFbBase()+'/'+yr+'/teachers/'+teacherId).remove();
     }else if(cb)cb(false);
-    var cur=window['_asrPreload'+yr];
-    if(cur){
-      cur.teachers=cur.teachers.filter(function(t){return t.id!==teacherId;});
-      window['_asrPreload'+yr]=cur;
-      if(typeof refreshSigners==='function')refreshSigners();
-    }
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].removedTeachers)lastCloud[yr].removedTeachers={};
+    lastCloud[yr].removedTeachers[teacherId]=true;
+    if(lastCloud[yr].teachers)delete lastCloud[yr].teachers[teacherId];
+    if(_republish(yr)&&typeof refreshSigners==='function')refreshSigners();
   }
   /* 升班／換班：跟 removeChild+addChild 不一樣，不能用 removedChildren
      （那是永久刪除、全部班級都會濾掉這個孩子）。改寫 reassigned 這個對照表，
@@ -3697,16 +3736,17 @@ var ROSTER=(function(){
       fb.ref(_rosterFbBase()+'/'+yr+'/children/'+newTeacherId+'/'+child.id).set(child,function(err){done(err);});
       if(immediate)fb.ref(_rosterFbBase()+'/'+yr+'/children/'+oldTeacherId+'/'+child.id).remove();
     }else{ if(cb)cb(false); return; }
-    if(!immediate)return; /* 還沒生效：本機畫面（window._asrPreload）先不變動，維持舊班級 */
-    var cur=window['_asrPreload'+yr];
-    if(cur){
-      if(cur.children[oldTeacherId])cur.children[oldTeacherId]=cur.children[oldTeacherId].filter(function(c){return c.id!==child.id;});
-      if(!cur.children[newTeacherId])cur.children[newTeacherId]=[];
-      if(!cur.children[newTeacherId].some(function(c){return c.id===child.id;})){
-        cur.children[newTeacherId]=cur.children[newTeacherId].concat([child]);
-      }
-      window['_asrPreload'+yr]=cur;
-    }
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].reassigned)lastCloud[yr].reassigned={};
+    lastCloud[yr].reassigned[child.id]=effDate?{tid:newTeacherId,effDate:effDate}:newTeacherId;
+    if(!lastCloud[yr].children)lastCloud[yr].children={};
+    if(!lastCloud[yr].children[newTeacherId])lastCloud[yr].children[newTeacherId]={};
+    lastCloud[yr].children[newTeacherId][child.id]=child;
+    if(!immediate)return; /* 還沒生效：lastCloud[yr]還是先更新好（跟雲端最終狀態一致），
+      但不呼叫_republish()，本機畫面（window._asrPreload）先不變動、維持舊班級，等真正
+      生效那天由下次重算自然套用——跟改之前完全一樣的行為 */
+    if(lastCloud[yr].children[oldTeacherId])delete lastCloud[yr].children[oldTeacherId][child.id];
+    _republish(yr);
   }
   /* 入園／離園日期設定。field 是 'enrollDate' 或 'leaveDate'，dateStr 給空字串
      表示清掉這個日期（例如設定錯了要取消）。跟升班共用同一套「看日期」邏輯，
@@ -3721,9 +3761,7 @@ var ROSTER=(function(){
     if(!lastCloud[yr].lifecycle)lastCloud[yr].lifecycle={};
     if(!lastCloud[yr].lifecycle[childId])lastCloud[yr].lifecycle[childId]={};
     lastCloud[yr].lifecycle[childId][field]=dateStr||null;
-    var result=_computeRoster(yr,lastCloud[yr],_todayISO());
-    if(result){
-      window['_asrPreload'+yr]=result;
+    if(_republish(yr)){
       if(typeof refreshSigners==='function')refreshSigners();
       if(typeof ASR!=='undefined'&&ASR.refreshRoster)ASR.refreshRoster();
     }
@@ -3752,11 +3790,11 @@ var ROSTER=(function(){
       fb.ref(_rosterFbBase()+'/'+yr+'/removedChildren/'+childId).set(true,function(err){ if(cb)cb(!err); });
       fb.ref(_rosterFbBase()+'/'+yr+'/children/'+teacherId+'/'+childId).remove();
     }else if(cb)cb(false);
-    var cur=window['_asrPreload'+yr];
-    if(cur&&cur.children[teacherId]){
-      cur.children[teacherId]=cur.children[teacherId].filter(function(c){return c.id!==childId;});
-      window['_asrPreload'+yr]=cur;
-    }
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].removedChildren)lastCloud[yr].removedChildren={};
+    lastCloud[yr].removedChildren[childId]=true;
+    if(lastCloud[yr].children&&lastCloud[yr].children[teacherId])delete lastCloud[yr].children[teacherId][childId];
+    _republish(yr);
   }
   /* 2026-11-18：月費單「新增幼兒」要支援「還沒決定老師，先記下來、之後
      再指派」──不能直接比照 addChild 掛到某個 teacherId 底下（會被老師
@@ -3791,14 +3829,11 @@ var ROSTER=(function(){
       fb.ref(_rosterFbBase()+'/'+yr+'/unassignedChildren/'+childId).remove(function(err){done(err);});
     }else{ if(cb)cb(false); return; }
     if(lastCloud[yr]&&lastCloud[yr].unassignedChildren)delete lastCloud[yr].unassignedChildren[childId];
-    var cur=window['_asrPreload'+yr];
-    if(cur){
-      if(!cur.children[teacherId])cur.children[teacherId]=[];
-      if(!cur.children[teacherId].some(function(c){return c.id===childId;})){
-        cur.children[teacherId]=cur.children[teacherId].concat([child]);
-        window['_asrPreload'+yr]=cur;
-      }
-    }
+    if(!lastCloud[yr])lastCloud[yr]={};
+    if(!lastCloud[yr].children)lastCloud[yr].children={};
+    if(!lastCloud[yr].children[teacherId])lastCloud[yr].children[teacherId]={};
+    lastCloud[yr].children[teacherId][childId]=child;
+    _republish(yr);
   }
   /* 不再固定於 DOMContentLoaded 自動 init()：改由 applyCompany()（選公司時，
      或已儲存公司、開機自動套用時）呼叫 forceSync()，避免跟公司切換的時機互相搶跑，
@@ -28931,7 +28966,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201173307--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202065829--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
