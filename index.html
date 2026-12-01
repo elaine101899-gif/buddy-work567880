@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201142035';
+  var BUILD='20261201150317';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21335,10 +21335,38 @@ var BEDDING=(function(){
           var thu=new Date(now.getFullYear(),now.getMonth(),d-1);
           if(thu.getMonth()===now.getMonth())useDay=thu.getDate();
         }
-        fridays.push(tm+'/'+useDay);
+        /* 2026-12-01：記錄這個禮拜五實際涵蓋的「這一週」範圍（週一～週五），
+           給下面判斷「這週填過了沒」用，不能只看禮拜五當天那一個日期。 */
+        fridays.push({
+          write:tm+'/'+useDay,
+          weekStart:new Date(now.getFullYear(),now.getMonth(),d-4),
+          weekEnd:new Date(now.getFullYear(),now.getMonth(),d)
+        });
       }
     }
     if(!fridays.length)return;
+    /* 2026-12-01 修正：原本判斷「這個禮拜五填過了沒」是用
+       row.d.indexOf(dateStr)（嚴格比對禮拜五當天那個日期字串）——老師
+       如果提前在禮拜三就把這週的寢具清潔做完、記成11/25，到了真正的
+       禮拜五(11/27)，這個嚴格比對找不到「11/27」這個字串，就當作這週
+       還沒填，自動把11/27也補進去，變成同一週多一筆、總次數多算一次
+       （江尚騰11月變成5次，應該只有4次）。改成只要這週一～週五的範圍
+       內「已經有任何一個日期」，就算這週填過了，不管老師實際填的是不是
+       剛好禮拜五當天。 */
+    function _parseMD(str){
+      if(!str)return null;
+      var p=str.split('/');
+      if(p.length!==2)return null;
+      var mm=parseInt(p[0],10),dd=parseInt(p[1],10);
+      if(!mm||!dd)return null;
+      return new Date(now.getFullYear(),mm-1,dd);
+    }
+    function _weekAlreadyFilled(rowD,wk){
+      return rowD.some(function(s){
+        var dt=_parseMD(s);
+        return dt&&dt>=wk.weekStart&&dt<=wk.weekEnd;
+      });
+    }
     var fb=_fbInit();
     /* 2026-11-01 修正重大bug：原本直接拿本機記憶體裡可能已經過期的db
        整包rows陣列蓋回雲端（fb.ref(...+'/rows').set(rec.rows)）。這個
@@ -21360,9 +21388,10 @@ var BEDDING=(function(){
           if(!remote){
             var freshRows=emptyRowsForClass(c.id);
             freshRows.forEach(function(row){
-              fridays.forEach(function(dateStr){
+              fridays.forEach(function(wk){
+                if(_weekAlreadyFilled(row.d,wk))return;
                 var idx=row.d.indexOf('');
-                if(idx!==-1)row.d[idx]=dateStr;
+                if(idx!==-1)row.d[idx]=wk.write;
               });
             });
             fb.ref('xiaobuddyClean/bedding/records/'+k).set({rows:freshRows,sigs:['','','','','']});
@@ -21370,12 +21399,12 @@ var BEDDING=(function(){
           }
           var rows=remote.rows||emptyRowsForClass(c.id);
           rows.forEach(function(row,ri){
-            fridays.forEach(function(dateStr){
-              if(row.d.indexOf(dateStr)!==-1)return; /* 這個禮拜五已經填過，不重複填 */
+            fridays.forEach(function(wk){
+              if(_weekAlreadyFilled(row.d,wk))return; /* 這週已經填過了（不限剛好是禮拜五），不重複填 */
               var idx=row.d.indexOf('');
               if(idx===-1)return;
-              row.d[idx]=dateStr;
-              fb.ref('xiaobuddyClean/bedding/records/'+k+'/rows/'+ri+'/d/'+idx).set(dateStr);
+              row.d[idx]=wk.write;
+              fb.ref('xiaobuddyClean/bedding/records/'+k+'/rows/'+ri+'/d/'+idx).set(wk.write);
             });
           });
         });
@@ -21387,10 +21416,10 @@ var BEDDING=(function(){
       if(!db.records[k])db.records[k]={rows:emptyRowsForClass(c.id),sigs:['','','','','']};
       var rec=db.records[k];
       rec.rows.forEach(function(row){
-        fridays.forEach(function(dateStr){
-          if(row.d.indexOf(dateStr)!==-1)return;
+        fridays.forEach(function(wk){
+          if(_weekAlreadyFilled(row.d,wk))return;
           var idx=row.d.indexOf('');
-          if(idx!==-1)row.d[idx]=dateStr;
+          if(idx!==-1)row.d[idx]=wk.write;
         });
       });
     });
@@ -28804,7 +28833,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201142035--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201150317--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
