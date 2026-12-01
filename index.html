@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201165626';
+  var BUILD='20261201171213';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21728,22 +21728,35 @@ var BEDDING=(function(){
        「這個月份當時真正記錄的年齡層」——那個月的紀錄如果已經凍結存過
        level 就用凍結的，沒凍結過（舊資料、或這個月還沒建立過紀錄）才
        退回去看老師現在的年齡層。 */
-    var classIds=[];
+    var classIds=[],seen={};
+    var suffix='_'+curY+'_'+curM;
     BEDDING_CLASSES.forEach(function(c){
-      var k=c.id+'_'+curY+'_'+curM;
+      var k=c.id+suffix;
       var existing=db.records[k];
       var effLevel=(existing&&existing.level)||_levelForClsId(c.id);
-      if(effLevel===levelId)classIds.push(c.id);
+      if(effLevel===levelId){classIds.push(c.id);seen[c.id]=true;}
+    });
+    /* 2026-12-01：老師如果後來整個被拿掉班級（例如郭于綺改成機動老師，
+       寢具班級卡片直接從「選擇班級」清單被移除），BEDDING_CLASSES 裡
+       完全找不到她的id了，上面那段迴圈不管這個月的紀錄凍結過什麼
+       level 都碰不到她，11月的合併列印就會漏掉她。改成額外掃一次這個
+       月份 db.records 裡所有「卡片已經不在了、但這個月份歷史紀錄還在、
+       而且凍結的level剛好對得上」的，一併撈進來。 */
+    Object.keys(db.records).forEach(function(k){
+      if(k.slice(-suffix.length)!==suffix)return;
+      var cid=k.slice(0,-suffix.length);
+      if(seen[cid])return;
+      var existing=db.records[k];
+      if(existing&&existing.level===levelId){classIds.push(cid);seen[cid]=true;}
     });
     if(!classIds.length){alert('目前「'+lv.label+'」還沒有班級資料可以列印');return;}
     var body='';
     classIds.forEach(function(cid){
       var cls=null;
       for(var j=0;j<BEDDING_CLASSES.length;j++)if(BEDDING_CLASSES[j].id===cid)cls=BEDDING_CLASSES[j];
-      if(!cls)return;
       var rec=getRecForClass(cid);
       if(!rec.sigs)rec.sigs=['','','','',''];
-      body+='<h3>'+(rec.label||cls.label)+'</h3>';
+      body+='<h3>'+(rec.label||(cls&&cls.label)||'')+'</h3>';
       body+='<table><colgroup><col style="width:14%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:36%"></colgroup>';
       body+='<thead><tr><th>姓名</th><th>日期</th><th>日期</th><th>日期</th><th>日期</th><th>日期</th><th>備註</th></tr></thead><tbody>';
       rec.rows.forEach(function(row){
@@ -28900,7 +28913,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201165626--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201171213--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
