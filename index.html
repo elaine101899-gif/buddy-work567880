@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201154004';
+  var BUILD='20261201161242';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -22293,7 +22293,18 @@ var SPACES=(function(){
     if(!teachers||!teachers.length)return;
     var lvMap={baby:'baby',crawl:'crawl',run:'run'};
     teachers.forEach(function(t){
-      if(!t.bedCls||!t.id)return;
+      if(!t.id)return;
+      /* 2026-12-01：老師人還在職，但班級欄位被清空了（例如改成機動、
+         不固定帶哪一班）——這種情況要把對應的寢具班級卡片移除，不然
+         「選擇班級」清單會留著一張名不符實的舊卡片（郭于綺改成機動後，
+         12月了「爬爬二班」底下還同時列著她跟真正帶爬爬二班的徐華家
+         兩張卡片，混在一起）。這裡只處理「人還在、現在沒班級」這一種；
+         老師被整個移除(removeTeacher)的情況維持原本「不自動刪，留給
+         使用者自己決定」的做法不變，兩者是不同情境。 */
+      if(!t.bedCls){
+        if(lists.bedding[t.id])remove('bedding',t.id);
+        return;
+      }
       var level=lvMap[t.cls]||'baby';
       var label=t.bedCls+'（'+(t.name||'')+'）';
       var cur=lists.bedding[t.id];
@@ -28845,7 +28856,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201154004--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201161242--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
