@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201150317';
+  var BUILD='20261201154004';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21263,21 +21263,33 @@ var BEDDING=(function(){
   function emptyRowsForClass(tid){
     return getChildNames(tid).map(function(n){return {name:n,d:['','','','',''],note:'',fromRoster:true};});
   }
+  /* 2026-12-01：老師的班級名稱(bedCls)之後如果再改，不該連過去月份的
+     寢具表都跟著變——每個月的紀錄第一次建立時，把「當下」的班級名稱
+     凍結存進這筆紀錄自己的 label 欄位，之後顯示／列印這個月都優先認
+     這個凍結值，不要每次都重新去問「這個老師現在的班級叫什麼」。見
+     _recLabel()。 */
+  function _labelForClsId(cid){for(var i=0;i<BEDDING_CLASSES.length;i++)if(BEDDING_CLASSES[i].id===cid)return BEDDING_CLASSES[i].label;return '';}
   function getRecForClass(tid){
     var k=tid+'_'+curY+'_'+curM;
     if(!db.records[k]){
-      db.records[k]={rows:emptyRowsForClass(tid),sigs:['','','','','']};
+      db.records[k]={rows:emptyRowsForClass(tid),sigs:['','','','',''],label:_labelForClsId(tid)};
       /* 立刻存進 localStorage，避免下一個 load() 又讀到舊快取把這筆記憶體狀態蓋掉，
          導致同一筆紀錄被「建立」兩次、名單重複 */
       save();
       /* 立刻把完整 rows 陣列寫回雲端，避免之後對單一格位深層寫入時，
          因為陣列在雲端尚未存在而被拆成缺少欄位的物件，造成資料錯位 */
       var fb=_fbInit();
-      if(fb)fb.ref('xiaobuddyClean/bedding/records/'+k+'/rows').set(db.records[k].rows);
+      if(fb){
+        fb.ref('xiaobuddyClean/bedding/records/'+k+'/rows').set(db.records[k].rows);
+        if(db.records[k].label)fb.ref('xiaobuddyClean/bedding/records/'+k+'/label').set(db.records[k].label);
+      }
     }
     return db.records[k];
   }
   function getRec(){return getRecForClass(curC);}
+  /* 這個月的紀錄如果已經凍結存過班級名稱（label），顯示／列印都優先用
+     這個，沒有的話（舊紀錄、還沒補上）才退回去問「現在」的班級名稱。 */
+  function _recLabel(){var r=getRec();return (r&&r.label)||findClsLabel();}
   function dedupeRows(rec){
     var seen={},out=[],changed=false;
     rec.rows.forEach(function(row){
@@ -21394,7 +21406,7 @@ var BEDDING=(function(){
                 if(idx!==-1)row.d[idx]=wk.write;
               });
             });
-            fb.ref('xiaobuddyClean/bedding/records/'+k).set({rows:freshRows,sigs:['','','','','']});
+            fb.ref('xiaobuddyClean/bedding/records/'+k).set({rows:freshRows,sigs:['','','','',''],label:c.label});
             return;
           }
           var rows=remote.rows||emptyRowsForClass(c.id);
@@ -21413,7 +21425,7 @@ var BEDDING=(function(){
     }
     BEDDING_CLASSES.forEach(function(c){
       var k=c.id+'_'+ty+'_'+tm;
-      if(!db.records[k])db.records[k]={rows:emptyRowsForClass(c.id),sigs:['','','','','']};
+      if(!db.records[k])db.records[k]={rows:emptyRowsForClass(c.id),sigs:['','','','',''],label:c.label};
       var rec=db.records[k];
       rec.rows.forEach(function(row){
         fridays.forEach(function(wk){
@@ -21530,7 +21542,7 @@ var BEDDING=(function(){
       if(fb0)fb0.ref('xiaobuddyClean/bedding/records/'+key()+'/rows').set(rec.rows);
     }
     var h='';
-    h+='<div class="cfm-bar c-bed"><div class="cfm-bar-top"><button class="admin-back-btn" onclick="BEDDING.backToClsHub()">&#x2190; 選擇班級</button><span class="cfm-bar-path">清潔表單 &rsaquo; 班級寢具 &rsaquo; '+findClsLabel()+'</span></div><div class="cfm-bar-title">'+findClsLabel()+'</div></div>';
+    h+='<div class="cfm-bar c-bed"><div class="cfm-bar-top"><button class="admin-back-btn" onclick="BEDDING.backToClsHub()">&#x2190; 選擇班級</button><span class="cfm-bar-path">清潔表單 &rsaquo; 班級寢具 &rsaquo; '+_recLabel()+'</span></div><div class="cfm-bar-title">'+_recLabel()+'</div></div>';
     h+='<div class="df-sec" style="display:flex;gap:10px;">';
     h+='<div style="flex:1;"><div class="df-lbl">年（民國）</div><input type="number" class="df-inp" id="bedYInp" value="'+curY+'" onchange="BEDDING.changeYM()"></div>';
     h+='<div style="flex:1;"><div class="df-lbl">月</div><select class="df-inp" id="bedMSel" onchange="BEDDING.changeYM()">';
@@ -21649,7 +21661,7 @@ var BEDDING=(function(){
   function openSig(weekIdx){
     var rec=getRec();
     if(!rec.sigs)rec.sigs=['','','','',''];
-    _sigPad.open(findClsLabel()+' 第'+(weekIdx+1)+'次 — 托育人員簽章',rec.sigs[weekIdx],function(dataURL){
+    _sigPad.open(_recLabel()+' 第'+(weekIdx+1)+'次 — 托育人員簽章',rec.sigs[weekIdx],function(dataURL){
       rec.sigs[weekIdx]=dataURL;save();render();
       var fb=_fbInit();
       if(fb)fb.ref('xiaobuddyClean/bedding/records/'+key()+'/sigs/'+weekIdx).set(dataURL);
@@ -21672,7 +21684,7 @@ var BEDDING=(function(){
     rows+='<tr><td>托育人員簽章</td>';
     rec.sigs.forEach(function(s){rows+='<td>'+(s?'<img class="sig" src="'+s+'">':'')+'</td>';});
     rows+='<td></td></tr>';
-    _cleanPrintOrDownload(_cleanBuildPrintHTML(findClsLabel()+' 寢具清潔紀錄表 '+curY+'年'+curM+'月',thead,rows));
+    _cleanPrintOrDownload(_cleanBuildPrintHTML(_recLabel()+' 寢具清潔紀錄表 '+curY+'年'+curM+'月',thead,rows));
   }
   function downloadLevel(levelId){
     _flushActiveInput();
@@ -28833,7 +28845,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201150317--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201154004--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
