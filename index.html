@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201163157';
+  var BUILD='20261201164122';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21273,10 +21273,21 @@ var BEDDING=(function(){
      分組(寶寶/爬爬/跑跑)，老師換班級後歷史月份也要繼續照當時的年齡層
      分組，不能照現在的分組，不然換班級後過去月份的合併列印會找不到人
      （見 downloadLevel()）。 */
-  /* 注意：這裡是 BEDDING 模組，不是 SPACES 模組，拿不到 SPACES 內部的
-     lists 變數——改用全站共用、BEDDING 模組本來就讀得到的 BEDDING_LEVELS
-     (每個年齡層底下 classIds 清單) 反查這個班級現在屬於哪個年齡層。 */
+  /* 2026-12-01 再修正：改用 BEDDING_LEVELS[].classIds 反查雖然不用去碰
+     SPACES 的私有變數，但 classIds 是 SPACES 的 _rebuild() 算出來的，
+     要等 SPACES 那邊的雲端監聽器真的回來一次才會有內容——如果使用者
+     點「整批列印」的時候剛好 SPACES 那份還沒同步好（classIds 還是空
+     陣列），每一個「沒有凍結過level」的舊班級(陳巧芳、吳婉寧...)都會
+     被這裡判斷成「找不到年齡層」整班漏掉，只剩下已經凍結過level的
+     徐華家還看得到——這正是使用者反應「陳巧芳11月的資料不見了」的
+     真正原因。改成直接從老師名單(window._asrPreload{yr}.teachers)的
+     cls欄位反查，這份資料在整個App裡最早、最可靠就會準備好，不用等
+     SPACES，跟 syncBeddingFromRoster() 用的是同一套 cls→level 對照。 */
   function _levelForClsId(cid){
+    var autoYr=(new Date()>=new Date(2026,7,1))?'115':'114';
+    var pl=window['_asrPreload'+autoYr]||window._asrPreload||{};
+    var t=(pl.teachers||[]).filter(function(x){return x.id===cid;})[0];
+    if(t){var lvMap={baby:'baby',crawl:'crawl',run:'run'};return lvMap[t.cls]||'';}
     for(var i=0;i<BEDDING_LEVELS.length;i++)if(BEDDING_LEVELS[i].classIds.indexOf(cid)!==-1)return BEDDING_LEVELS[i].id;
     return '';
   }
@@ -28882,7 +28893,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201163157--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201164122--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
