@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201161242';
+  var BUILD='20261201162654';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21269,10 +21269,15 @@ var BEDDING=(function(){
      這個凍結值，不要每次都重新去問「這個老師現在的班級叫什麼」。見
      _recLabel()。 */
   function _labelForClsId(cid){for(var i=0;i<BEDDING_CLASSES.length;i++)if(BEDDING_CLASSES[i].id===cid)return BEDDING_CLASSES[i].label;return '';}
+  /* 跟 label 一樣要凍結的還有「當時的年齡層」——「一起列印」是照年齡層
+     分組(寶寶/爬爬/跑跑)，老師換班級後歷史月份也要繼續照當時的年齡層
+     分組，不能照現在的分組，不然換班級後過去月份的合併列印會找不到人
+     （見 downloadLevel()）。 */
+  function _levelForClsId(cid){return (lists.bedding[cid]||{}).level||'';}
   function getRecForClass(tid){
     var k=tid+'_'+curY+'_'+curM;
     if(!db.records[k]){
-      db.records[k]={rows:emptyRowsForClass(tid),sigs:['','','','',''],label:_labelForClsId(tid)};
+      db.records[k]={rows:emptyRowsForClass(tid),sigs:['','','','',''],label:_labelForClsId(tid),level:_levelForClsId(tid)};
       /* 立刻存進 localStorage，避免下一個 load() 又讀到舊快取把這筆記憶體狀態蓋掉，
          導致同一筆紀錄被「建立」兩次、名單重複 */
       save();
@@ -21282,6 +21287,7 @@ var BEDDING=(function(){
       if(fb){
         fb.ref('xiaobuddyClean/bedding/records/'+k+'/rows').set(db.records[k].rows);
         if(db.records[k].label)fb.ref('xiaobuddyClean/bedding/records/'+k+'/label').set(db.records[k].label);
+        if(db.records[k].level)fb.ref('xiaobuddyClean/bedding/records/'+k+'/level').set(db.records[k].level);
       }
     }
     return db.records[k];
@@ -21406,7 +21412,7 @@ var BEDDING=(function(){
                 if(idx!==-1)row.d[idx]=wk.write;
               });
             });
-            fb.ref('xiaobuddyClean/bedding/records/'+k).set({rows:freshRows,sigs:['','','','',''],label:c.label});
+            fb.ref('xiaobuddyClean/bedding/records/'+k).set({rows:freshRows,sigs:['','','','',''],label:c.label,level:_levelForClsId(c.id)});
             return;
           }
           var rows=remote.rows||emptyRowsForClass(c.id);
@@ -21425,7 +21431,7 @@ var BEDDING=(function(){
     }
     BEDDING_CLASSES.forEach(function(c){
       var k=c.id+'_'+ty+'_'+tm;
-      if(!db.records[k])db.records[k]={rows:emptyRowsForClass(c.id),sigs:['','','','',''],label:c.label};
+      if(!db.records[k])db.records[k]={rows:emptyRowsForClass(c.id),sigs:['','','','',''],label:c.label,level:_levelForClsId(c.id)};
       var rec=db.records[k];
       rec.rows.forEach(function(row){
         fridays.forEach(function(wk){
@@ -21691,15 +21697,29 @@ var BEDDING=(function(){
     var lv=null;
     for(var i=0;i<BEDDING_LEVELS.length;i++)if(BEDDING_LEVELS[i].id===levelId)lv=BEDDING_LEVELS[i];
     if(!lv)return;
-    if(!lv.classIds.length){alert('目前「'+lv.label+'」還沒有班級資料可以列印');return;}
+    /* 2026-12-01：原本「一起列印」是看老師「現在」被分到哪個年齡層
+       (lv.classIds，跟進班級清單頁同一份即時分組)，老師後來換班級後，
+       過去月份的合併列印就抓不到人了（徐華家11月當時是寶寶三班，12月
+       改成爬爬班之後，回頭列印11月的「寶寶班」就看不到她）。改成改看
+       「這個月份當時真正記錄的年齡層」——那個月的紀錄如果已經凍結存過
+       level 就用凍結的，沒凍結過（舊資料、或這個月還沒建立過紀錄）才
+       退回去看老師現在的年齡層。 */
+    var classIds=[];
+    BEDDING_CLASSES.forEach(function(c){
+      var k=c.id+'_'+curY+'_'+curM;
+      var existing=db.records[k];
+      var effLevel=(existing&&existing.level)||_levelForClsId(c.id);
+      if(effLevel===levelId)classIds.push(c.id);
+    });
+    if(!classIds.length){alert('目前「'+lv.label+'」還沒有班級資料可以列印');return;}
     var body='';
-    lv.classIds.forEach(function(cid){
+    classIds.forEach(function(cid){
       var cls=null;
       for(var j=0;j<BEDDING_CLASSES.length;j++)if(BEDDING_CLASSES[j].id===cid)cls=BEDDING_CLASSES[j];
       if(!cls)return;
       var rec=getRecForClass(cid);
       if(!rec.sigs)rec.sigs=['','','','',''];
-      body+='<h3>'+cls.label+'</h3>';
+      body+='<h3>'+(rec.label||cls.label)+'</h3>';
       body+='<table><colgroup><col style="width:14%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:36%"></colgroup>';
       body+='<thead><tr><th>姓名</th><th>日期</th><th>日期</th><th>日期</th><th>日期</th><th>日期</th><th>備註</th></tr></thead><tbody>';
       rec.rows.forEach(function(row){
@@ -21712,7 +21732,7 @@ var BEDDING=(function(){
       body+='<td></td></tr>';
       body+='</tbody></table>';
     });
-    _cleanPrintOrDownload(_cleanBuildCompactPrintHTML(lv.label+' 寢具清潔紀錄表 '+curY+'年'+curM+'月',body,lv.classIds.length));
+    _cleanPrintOrDownload(_cleanBuildCompactPrintHTML(lv.label+' 寢具清潔紀錄表 '+curY+'年'+curM+'月',body,classIds.length));
   }
   var _fillTimer=null;
   function init(){
@@ -28856,7 +28876,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201161242--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201162654--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
