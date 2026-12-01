@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201162654';
+  var BUILD='20261201163157';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21273,7 +21273,13 @@ var BEDDING=(function(){
      分組(寶寶/爬爬/跑跑)，老師換班級後歷史月份也要繼續照當時的年齡層
      分組，不能照現在的分組，不然換班級後過去月份的合併列印會找不到人
      （見 downloadLevel()）。 */
-  function _levelForClsId(cid){return (lists.bedding[cid]||{}).level||'';}
+  /* 注意：這裡是 BEDDING 模組，不是 SPACES 模組，拿不到 SPACES 內部的
+     lists 變數——改用全站共用、BEDDING 模組本來就讀得到的 BEDDING_LEVELS
+     (每個年齡層底下 classIds 清單) 反查這個班級現在屬於哪個年齡層。 */
+  function _levelForClsId(cid){
+    for(var i=0;i<BEDDING_LEVELS.length;i++)if(BEDDING_LEVELS[i].classIds.indexOf(cid)!==-1)return BEDDING_LEVELS[i].id;
+    return '';
+  }
   function getRecForClass(tid){
     var k=tid+'_'+curY+'_'+curM;
     if(!db.records[k]){
@@ -28876,7 +28882,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201162654--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201163157--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
