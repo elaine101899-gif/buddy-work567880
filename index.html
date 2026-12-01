@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201171213';
+  var BUILD='20261201172227';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21756,6 +21756,12 @@ var BEDDING=(function(){
       for(var j=0;j<BEDDING_CLASSES.length;j++)if(BEDDING_CLASSES[j].id===cid)cls=BEDDING_CLASSES[j];
       var rec=getRecForClass(cid);
       if(!rec.sigs)rec.sigs=['','','','',''];
+      /* 2026-12-01：有些殘留的異常紀錄（之前混進來的資料）只有 sigs、
+         完全沒有 rows 陣列，下面 rec.rows.forEach 會直接丟例外、整個
+         「整批列印」沒有任何反應也不會跳出警告（老師反映按跑跑班的
+         按鈕完全沒反應，就是撞到這個）。保險起見，沒有 rows 就當空
+         陣列處理，不要讓一筆異常資料卡住整批列印。 */
+      if(!rec.rows)rec.rows=[];
       body+='<h3>'+(rec.label||(cls&&cls.label)||'')+'</h3>';
       body+='<table><colgroup><col style="width:14%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:36%"></colgroup>';
       body+='<thead><tr><th>姓名</th><th>日期</th><th>日期</th><th>日期</th><th>日期</th><th>日期</th><th>備註</th></tr></thead><tbody>';
@@ -28913,7 +28919,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201171213--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201172227--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
