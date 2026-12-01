@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261130131226';
+  var BUILD='20261201142035';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -3298,16 +3298,9 @@ var ROSTER=(function(){
      下次開頁面時，趁雲端資料還沒回來的這段空檔，先把上次「已經算對」
      的結果墊上去頂著畫面，比寫死的舊底稿更新——多數時候名單根本沒變，
      使用者就完全不會感覺到在等待；只有真的有異動時，才會在雲端資料
-     回來後再更新一次畫面。注意：_computeRoster() 疊加雲端差異用的
-     base[yr]一定要是「原始底稿」，不能是已經疊過一次雲端差異的快取
-     結果，不然同一筆異動會重複疊加算錯，所以這裡要在覆蓋
-     window._asrPreload{yr} 之前，先把真正的原始底稿另外存一份
-     （_staticBase），_snapshotBase() 改成認這份，不要認可能已經被
-     換成快取結果的全域變數。 */
-  var _staticBase={};
+     回來後再更新一次畫面。 */
   (function _primeFromCache(){
     ['114','115'].forEach(function(yr){
-      _staticBase[yr]=window['_asrPreload'+yr];
       try{
         var raw=localStorage.getItem(_ckey('rosterCache_'+yr));
         if(raw){
@@ -3317,9 +3310,25 @@ var ROSTER=(function(){
       }catch(e){}
     });
   })();
+  /* 2026-11-30 修正：上面這段快取墊檔會覆蓋 window._asrPreload{yr}，
+     但 _computeRoster() 疊加雲端差異用的 base[yr] 一定要是「這家公司
+     自己真正的原始底稿」，不能是已經疊過一次雲端差異的快取結果（不然
+     同一筆異動會重複疊加算錯）。原本這裡曾經在模組一載入時就把
+     window._asrPreload{yr} 當下的內容「凍結」存成 _staticBase，結果
+     換公司時（applyCompany 把 window._asrPreload{yr} 換成另一家的
+     母本）_snapshotBase() 還是認著凍結時那份舊公司的底稿，造成切到
+     邦比諾卻看到小布迪的老師混進來。改成每次都直接依照目前
+     CURRENT_COMPANY 去讀對應公司自己的母本全域變數
+     （window._XBD_asrPreload{yr} / window._BAMBINO_asrPreload{yr}，
+     這兩份從頭到尾都不會被換公司動到），永遠拿得到正確那家公司的
+     原始底稿。 */
+  function _staticBaseFor(yr){
+    var isBambino=(typeof CURRENT_COMPANY!=='undefined'&&CURRENT_COMPANY==='bambino');
+    return isBambino?window['_BAMBINO_asrPreload'+yr]:window['_XBD_asrPreload'+yr];
+  }
   function _snapshotBase(){
     ['114','115'].forEach(function(yr){
-      var src=_staticBase[yr];
+      var src=_staticBaseFor(yr);
       if(src)base[yr]=JSON.parse(JSON.stringify(src));
     });
   }
@@ -28795,7 +28804,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261130131226--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201142035--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
