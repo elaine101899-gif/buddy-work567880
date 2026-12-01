@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201172227';
+  var BUILD='20261201173307';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21730,9 +21730,21 @@ var BEDDING=(function(){
        退回去看老師現在的年齡層。 */
     var classIds=[],seen={};
     var suffix='_'+curY+'_'+curM;
+    /* 2026-12-01：上面那段「沒凍結過level就看現在」的退路，對「這個
+       月份根本還沒有任何紀錄」的老師來說會有問題——徐郁婷12月才剛調
+       去跑跑二班，11月她還沒有這個班級，但只要她現在是跑跑班，上面
+       的退路就會判斷「11月也算跑跑班」，而且接下來 getRecForClass()
+       找不到11月的紀錄還會順便無中生有新建一筆（把她現在班上的小孩
+       塞進一份「11月」的假紀錄），變成11月合併列印多印出一個她當時
+       根本不存在的班級。改成只有「正在看的是真正的當月」才允許用這個
+       退路／順便新建；查過去月份的話，一定要這個月份本來就已經有
+       紀錄存在，才算數，不會無中生有。 */
+    var _now=new Date(),_curYr=_now.getFullYear()-1911,_curMo=_now.getMonth()+1;
+    var isLiveMonth=(curY===_curYr&&curM===_curMo);
     BEDDING_CLASSES.forEach(function(c){
       var k=c.id+suffix;
       var existing=db.records[k];
+      if(!existing&&!isLiveMonth)return;
       var effLevel=(existing&&existing.level)||_levelForClsId(c.id);
       if(effLevel===levelId){classIds.push(c.id);seen[c.id]=true;}
     });
@@ -28919,7 +28931,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201172227--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201173307--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
