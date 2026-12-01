@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261201164122';
+  var BUILD='20261201165626';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21648,6 +21648,13 @@ var BEDDING=(function(){
     var cur=(rec.rows[ri].d[di]||'').split('/');
     var m=cur[0]||'', d=cur[1]||'';
     if(part==='m')m=val; else d=val;
+    /* 2026-12-01：老師常常只點「日」那個下拉選單，沒有特別去點旁邊的
+       「月」（反正整張表單本來就是在填這個月），存起來就只剩「日」
+       一個數字，變成「13」這種看起來莫名其妙的半吊子格式，不是正常
+       的「11/13」。改成「日」有填但「月」還空著的時候，直接用這張
+       表單本身的月份(curM)幫忙補上，不用強迫兩個下拉選單都要手動點過
+       一次才存得成正確格式。 */
+    if(d&&!m)m=String(curM);
     var combined=(m&&d)?(m+'/'+d):(m||d||'');
     setCell(ri,'d',di,combined);
   }
@@ -28893,7 +28900,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201164122--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261201165626--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
