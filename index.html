@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202132725';
+  var BUILD='20261202150211';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14812,20 +14812,22 @@ var PAYROLL=(function(){
     _doPrint(html);
   }
   /* 合併列印：薪資條＋薪資表擠在同一張A4直式，一個人一頁。薪資條不用
-     簽收那行（這份是留底／行政用，不是給老師簽收的那份）。因為每個人
-     請假、特休明細多寡不一樣，印出來的總高度會不一樣，用.pagewrap
-     固定成A4扣掉邊界後的高度（overflow:hidden），裡面包一層.scalebox，
-     列印前用JS量實際內容高度，超過一頁高度就整體等比例縮小
-     （transform:scale），確保一定擠得進一張，不會印成兩張。 */
-  /* 字級/間距都直接乘0.79當基準（行政人員實際試過印表機，縮到79%
-     才真的擠得進一張A4）——zoom/transform這種「列印時再用JS動態縮」
-     的做法在iOS Safari列印（尤其是用分享選單裡的「列印」，不是走我
-     自己呼叫的window.print()）身上不可靠，量出來的高度和縮放不一定
-     真的套用到實際列印結果，索性直接把字級/間距基準都做小，不要
-     依賴任何列印當下才執行的縮放，才會每次都可靠擠進一頁。 */
+     簽收那行（這份是留底／行政用，不是給老師簽收的那份）。
+     2026-12-02：原本 .pagewrap 固定成A4扣掉邊界後的高度（281mm，
+     overflow:hidden），再用JS量實際內容高度、超過就套用CSS zoom整體
+     縮小——結果這招在Chrome桌機列印一樣不可靠：zoom縮放只影響「看起來」
+     的大小，瀏覽器計算要分成幾張紙（分頁）卻是照縮放前、原本那個281mm
+     固定高度的版面去算，一旦內容（例如新加的「下一個級距」那行、已使用
+     日期比較多）比281mm高，就算畫面上已經用zoom縮到看起來擠得進一頁，
+     列印還是會多印出一張幾乎全空白的紙（19人印出38張就是這樣來的）。
+     改成.pagewrap完全不設高度、不用overflow、也不再用JS量高度縮放，
+     單純讓每個人的內容量多高就是多高，配合下面字級已經先天縮小過的
+     基準，絕大多數人剛好一頁印得完；真的請假/特休明細特別多、自然長
+     超過一頁的人，就讓它正常往下一頁延伸（這才是真的發生的狀況，不是
+     被瀏覽器誤判出一張空白紙）。 */
   function _comboCss(){
     return '*{box-sizing:border-box;}body{font-family:"PingFang TC","Microsoft JhengHei",sans-serif;color:#222;margin:0;}'
-      +'.pagewrap{width:194mm;height:281mm;overflow:hidden;page-break-after:always;}'
+      +'.pagewrap{width:194mm;page-break-after:always;}'
       +'.pagewrap:last-child{page-break-after:auto;}'
       +'.scalebox{width:194mm;}'
       +'.stub{border:1.5px dashed #bbb;border-radius:10px;padding:4mm;margin-bottom:3mm;}'
@@ -14871,17 +14873,14 @@ var PAYROLL=(function(){
     return '<div class="pagewrap"><div class="scalebox">'+_stubHtml(p,name,rec,true)+_personSlipHtml(p,name,rec)+'</div></div>';
   }
   /* zoom/transform這種列印當下才動態算、動態套用的縮放在iOS Safari
-     （尤其分享選單裡的「列印」）身上不可靠（_comboCss那邊已經改成
-     字級直接做小，不依賴這個），這裡保留一個極簡的保險：真的異常
-     長（請假明細特別多）才會用到，一般情況不會觸發。 */
-  function _scaleScript(){
-    return '<script>(function(){var px=96/25.4;var targetH=281*px;document.querySelectorAll(".pagewrap").forEach(function(pw){var box=pw.querySelector(".scalebox");var h=box.scrollHeight;if(h>targetH){var sc=targetH/h;box.style.zoom=sc;}});})();<\/script>';
-  }
+     （尤其分享選單裡的「列印」）身上不可靠，Chrome桌機列印也一樣會
+     算錯分頁（zoom縮放不影響瀏覽器算分頁用的版面高度），索性整個拿掉，
+     改成完全依賴 _comboCss 那邊已經做小的字級，不要在列印當下才用JS
+     動態縮放，避免再印出多餘的空白頁。 */
   function printCombo(){
     var p=db[curPid];if(!p||!p.people||!p.people[curName])return;
     var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(curName)+' 薪資條+薪資表</title><style>'+_comboCss()+'</style></head><body>';
     html+=_comboHtml(p,curName,p.people[curName]);
-    html+=_scaleScript();
     html+='</body></html>';
     _doPrint(html);
   }
@@ -14891,7 +14890,6 @@ var PAYROLL=(function(){
     if(!names.length){alert('這個月還沒有人，先新增人員。');return;}
     var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(p.label||'薪資表')+' 薪資條+薪資表</title><style>'+_comboCss()+'</style></head><body>';
     names.forEach(function(nm){html+=_comboHtml(p,nm,p.people[nm]);});
-    html+=_scaleScript();
     html+='</body></html>';
     _doPrint(html);
   }
@@ -29149,7 +29147,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202132725--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202150211--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
