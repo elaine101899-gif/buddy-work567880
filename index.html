@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202065829';
+  var BUILD='20261202084602';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -21285,6 +21285,15 @@ var BEDDING=(function(){
   var db={records:{}};
   var _fbAttachedCompany=null;
   var _fbRef=null;
+  /* 2026-12-02：頁面剛載入、Firebase 的即時資料還沒回來之前，db.records
+     只是本機暫時的空殼。這時候如果剛好去查某個班級某個月份的紀錄，
+     getRecForClass() 誤判成「這筆紀錄不存在」，會當場新建一筆空白的
+     並整包寫回雲端——如果雲端其實早就有一筆填好日期的真實紀錄，就會被
+     這筆空白的覆蓋掉（鄭亞柔「跑跑三班」11月的日期就是這樣被洗掉的）。
+     用這個旗標記錄「雲端的真實資料到底回來過沒有」，回來之前，
+     getRecForClass() 寧可先回傳一份不存檔、不寫雲端的暫時資料應急，
+     也不要貿然新建＋覆蓋回雲端。 */
+  var _syncedFromCloud=false;
 
   function key(){return curC+'_'+curY+'_'+curM;}
   function getChildNames(tid){
@@ -21329,6 +21338,16 @@ var BEDDING=(function(){
   function getRecForClass(tid){
     var k=tid+'_'+curY+'_'+curM;
     if(!db.records[k]){
+      /* 2026-12-02：雲端的真實資料還沒回來過之前，db.records 只是本機
+         暫時的空殼，這時候判斷「不存在」不可靠——雲端搞不好早就有一筆
+         填好日期的真實紀錄，只是還沒同步下來。這種情況下只回傳一份
+         不存進 db.records、也不寫回雲端的暫時資料應急，等真正同步完成
+         後 render() 會重新呼叫這裡，到時候才會看到真實資料；絕對不能
+         在這個空窗期就新建＋覆蓋回雲端，不然會把雲端原本的真實資料洗掉
+         （鄭亞柔「跑跑三班」11月的日期就是這樣被覆蓋成空白的）。 */
+      if(!_syncedFromCloud){
+        return {rows:emptyRowsForClass(tid),sigs:['','','','','']};
+      }
       db.records[k]={rows:emptyRowsForClass(tid),sigs:['','','','',''],label:_labelForClsId(tid),level:_levelForClsId(tid)};
       /* 立刻存進 localStorage，避免下一個 load() 又讀到舊快取把這筆記憶體狀態蓋掉，
          導致同一筆紀錄被「建立」兩次、名單重複 */
@@ -21502,10 +21521,12 @@ var BEDDING=(function(){
     if(_fbRef){try{_fbRef.off('value');}catch(e){}}
     _fbAttachedCompany=CURRENT_COMPANY;
     _autoFilled=false;
+    _syncedFromCloud=false;
     _fbRef=fb.ref('xiaobuddyClean/bedding');
     _fbRef.on('value',function(snap){
       var v=snap.val();
       db=(v&&v.records)?v:{records:{}};
+      _syncedFromCloud=true;
       try{localStorage.setItem(_ckey('beddingDB'),JSON.stringify(db));}catch(e){}
       if(!_autoFilled){_autoFilled=true;autoFillFriday();}
       render();
@@ -21521,7 +21542,7 @@ var BEDDING=(function(){
       });
     }
     attachFb();
-    if(!_fbInit()&&!_autoFilled){_autoFilled=true;autoFillFriday();}
+    if(!_fbInit()&&!_autoFilled){_autoFilled=true;_syncedFromCloud=true;autoFillFriday();}
   }
   function save(){
     var json=JSON.stringify(db);
@@ -28966,7 +28987,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202065829--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202084602--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
