@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202130220';
+  var BUILD='20261202132725';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14751,6 +14751,9 @@ var PAYROLL=(function(){
         }else{
           s+='<div class="tbvac">🌴 特休：這個級距 '+_vacInfo.days+' 天，已用 '+_vacInfo.used+' 天，剩餘 <b>'+_vacInfo.remain+'</b> 天</div>';
         }
+        if(_vacInfo.carry&&_vacInfo.nextWinStart){
+          s+='<div class="tbvac">🌴 下一個級距（預先試算）'+esc(_isoToRocSlash(_vacInfo.nextWinStart))+'～'+esc(_isoToRocSlash(_vacInfo.nextWinEnd))+'：剩餘 <b>'+_vacInfo.nextRemainNow+'</b> 天</div>';
+        }
       }
     }
     s+='<div class="tbcols">';
@@ -29146,7 +29149,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202130220--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202132725--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
