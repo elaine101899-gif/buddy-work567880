@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202115122';
+  var BUILD='20261202115550';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -13701,7 +13701,7 @@ var PAYROLL=(function(){
      區塊顯示。到職日、特休起算日是分開兩個欄位——同一個人這兩個
      日期常常不一樣（特休優於法規，起算日通常比到職日早）。 */
   var FIELD_GROUPS=[
-    ['基本資料',[['birthday','生日','text'],['startDate','到職日','text'],['annualStartDate','特休起算日（優於法規）','text'],['earlyAnnualGrant','入職即可用滿半年的3天特休（整年都能用，不用等滿半年）','bool'],['annualBonusDays','特休加碼天數（老闆額外多給的，優於法規，加在這個級距裡）','num'],['annualCarryOver','特休可跨級距互轉（雇主特別同意：上一個級距沒休完，剩餘天數延到下一個級距優先用；或上一個級距已經休完、甚至通融多休，多休的天數從下一個級距扣）','bool'],['annualPrevRemainOverride','手動覆蓋「上一個級距」現在剩幾天（不填就用系統自動算的；只有系統抓的天數跟實際狀況對不起來才需要填，例如某天的假其實要算在下一個級距，不是這個級距）','num'],['annualAdvanceDays','這個級距要先扣掉幾天（上一個級距某一天的假，雇主同意先預支下一個級距的額度，不填＝0）','num']]],
+    ['基本資料',[['birthday','生日','text'],['startDate','到職日','text'],['annualStartDate','特休起算日（優於法規）','text'],['earlyAnnualGrant','入職即可用滿半年的3天特休（整年都能用，不用等滿半年）','bool'],['annualBonusDays','特休加碼天數（老闆額外多給的，優於法規，加在這個級距裡）','num'],['annualCarryOver','特休可跨級距互轉（雇主特別同意：上一個級距沒休完，剩餘天數延到下一個級距優先用；或上一個級距已經休完、甚至通融多休，多休的天數從下一個級距扣）','bool'],['annualPrevRemainOverride','手動覆蓋「上一個級距」現在剩幾天（不填就用系統自動算的；只有系統抓的天數跟實際狀況對不起來才需要填，例如某天的假其實要算在下一個級距，不是這個級距）','num'],['annualAdvanceDays','這個級距要先扣掉幾天（上一個級距某一天的假，雇主同意先預支下一個級距的額度，不填＝0）','num'],['annualCurUsedOverride','手動覆蓋「這個級距」已使用幾天（不填就用系統自動算的；某天的假雖然日期落在這個級距，但已經講好算在下一個級距時才需要填）','num']]],
     ['投保與底薪',[['insuredAmount','投保金額','num'],['baseSalary','底薪','num']]],
     ['加班（填分鐘，系統自動算錢）',[['otHours','加班時數（分鐘）','minutes'],['ot2Hours','逾時加班時數（分鐘）','minutes'],['lateDutyOtTime','晚值加班時間（紀錄用，文字自己填）','text'],['lateDutyOtAmt','晚值加班費（自己填金額）','num']]],
     ['津貼',[['dutyAllow','職務津貼','num'],['adminAllow','行政津貼','num'],['welfareAllow','福利津貼','num'],['examScore','學期考核','num'],['bonus','獎金','num']]],
@@ -14248,16 +14248,22 @@ var PAYROLL=(function(){
      假扣第二次）。所以要分開回傳「上一個級距現在剩幾天（遞延）或
      透支幾天（預支）」跟「這個級距現在剩幾天」兩個數字，不能合併成
      一個，不然使用者沒辦法對照兩個級距各自的起訖日期跟天數。
-     2026-12-02 再加兩個手動例外欄位（陳珮如）：有時候某一天的特休
+     2026-12-02 再加三個手動例外欄位（陳珮如）：有時候某一天的特休
      雖然日期落在「上一個級距」的日曆範圍裡，但雇主已經口頭講好這天
      要算在「下一個級距」的額度裡（提前預支），不是真的讓上一個級距
      透支——這種情況單靠日期自動判斷抓不出來，只能由行政人員手動
-     輸入兩個數字覆蓋掉自動算出來的結果：
+     輸入數字覆蓋掉自動算出來的結果：
      prevRemainOverride：直接指定「上一個級距」現在剩幾天，不給的話
        （undefined/null/空字串）才用自動算出來的 prev.remain。
      advanceDays：這個級距的總天數裡，要先扣掉幾天（已經被上一個
-       級距的某一天假「預支」走了），預設0。 */
-  function _annualLeaveCarryInfo(name,anchorIso,asOfIso,earlyGrant,pauseText,bonusDays,prevRemainOverride,advanceDays){
+       級距的某一天假「預支」走了），預設0。
+     curUsedOverride：直接指定「這個級距」已使用幾天，不給的話才用
+       自動算出來的 cur.used——同一筆「預支」的假，從「這個級距」的
+       角度看（例如還在上一個級距月份、還沒進到下一個級距的那幾個月），
+       這天的日期明明落在這個級距的日曆範圍裡，卻不該算進這個級距的
+       已使用天數（因為已經講好算在下一個級距），自動統計抓不出來，
+       要手動覆蓋。 */
+  function _annualLeaveCarryInfo(name,anchorIso,asOfIso,earlyGrant,pauseText,bonusDays,prevRemainOverride,advanceDays,curUsedOverride){
     var cur=_annualLeaveInfo(name,anchorIso,asOfIso,earlyGrant,pauseText,bonusDays);
     if(!cur||!cur.winStart)return cur;
     var prevEnd=new Date(cur.winStart+'T00:00:00');
@@ -14267,7 +14273,8 @@ var PAYROLL=(function(){
     var hasOverride=prevRemainOverride!==undefined&&prevRemainOverride!==null&&prevRemainOverride!=='';
     var carryIn=hasOverride?parseFloat(prevRemainOverride):(prev?prev.remain:0);
     var advance=parseFloat(advanceDays)||0;
-    var usedInCur=cur.used;
+    var hasCurOverride=curUsedOverride!==undefined&&curUsedOverride!==null&&curUsedOverride!=='';
+    var usedInCur=hasCurOverride?parseFloat(curUsedOverride):cur.used;
     var usedAgainstCarry=carryIn>0?Math.min(carryIn,usedInCur):0;
     var usedAgainstCur=Math.round((usedInCur-usedAgainstCarry)*100)/100;
     var carryRemainNow=Math.round((carryIn-usedAgainstCarry)*100)/100;
@@ -14471,7 +14478,7 @@ var PAYROLL=(function(){
       var roc=_rocFromLabel(p.label);
       var asOfIso=roc?(new Date(parseInt(roc.y,10)+1911,roc.m,0)).toISOString().slice(0,10):null;
       var info=rec.annualCarryOver
-        ?_annualLeaveCarryInfo(curName,anchorIso,asOfIso,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays)
+        ?_annualLeaveCarryInfo(curName,anchorIso,asOfIso,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride)
         :_annualLeaveInfo(curName,anchorIso,asOfIso,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays);
       if(!info||info.days===0){
         h+='<div style="font-size:.8rem;color:#999;">起算日：'+esc(_isoToRocSlash(anchorIso))+'　目前還沒滿6個月，還沒有特休可以用。</div>';
@@ -14603,7 +14610,7 @@ var PAYROLL=(function(){
     var annualIso=_rocDateToIso(rec.annualStartDate);
     var annualAsOf=roc?(new Date(parseInt(roc.y,10)+1911,roc.m,0)).toISOString().slice(0,10):null;
     var annualInfo=annualIso?(rec.annualCarryOver
-      ?_annualLeaveCarryInfo(name,annualIso,annualAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays)
+      ?_annualLeaveCarryInfo(name,annualIso,annualAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride)
       :_annualLeaveInfo(name,annualIso,annualAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays)):null;
     if(annualInfo&&annualInfo.days>0){
       s+='<div class="stext">天數：'+annualInfo.days+'天　期間：'+esc(_isoToRocSlash(annualInfo.winStart))+'～'+esc(_isoToRocSlash(annualInfo.winEnd))+'</div>';
@@ -14680,7 +14687,7 @@ var PAYROLL=(function(){
       var _vacRoc=_rocFromLabel(p.label);
       var _vacAsOf=_vacRoc?(new Date(parseInt(_vacRoc.y,10)+1911,_vacRoc.m,0)).toISOString().slice(0,10):null;
       var _vacInfo=rec.annualCarryOver
-        ?_annualLeaveCarryInfo(name,_vacAnchor,_vacAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays)
+        ?_annualLeaveCarryInfo(name,_vacAnchor,_vacAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride)
         :_annualLeaveInfo(name,_vacAnchor,_vacAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays);
       if(_vacInfo&&_vacInfo.days>0){
         if(_vacInfo.carry&&_vacInfo.prevWinStart){
@@ -29083,7 +29090,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202115122--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202115550--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
