@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202110645';
+  var BUILD='20261202111006';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -28896,10 +28896,24 @@ var TEACHERLEAVE=(function(){
   function _hoursFromLeaveNote(note){
     var s=String(note||'').trim();
     if(!s)return 8;
-    var m=s.match(/(\d+(\.\d+)?)\s*(hrs?|小時|時)/i);
-    if(m)return parseFloat(m[1]);
     if(s.indexOf('整天')>=0)return 8;
     if(s.indexOf('下午')>=0||s.indexOf('上午')>=0||s.indexOf('半天')>=0||s.indexOf('下休')>=0||s.indexOf('上休')>=0)return 4;
+    /* 2026-12-02：備註常常只單獨寫分鐘數（例如「30分」），原本只認得
+       「小時/時/hr」這幾種單位，抓不到「分」的話就一律當整天（8小時）
+       處理——結果只請30分鐘的假被誤算成一整天，薪資天數多算（郭于綺
+       11月病假因此被多算1天）。改成天／小時／分三種單位各自獨立抓，
+       抓到哪個就加總哪個（可以同時出現，例如「1小時30分」），完全沒
+       抓到任何數字才當整天，不要一抓不到「小時」就直接放棄去猜。 */
+    var dM=s.match(/(\d+(?:\.\d+)?)\s*天/);
+    var hM=s.match(/(\d+(?:\.\d+)?)\s*(?:hrs?|小時|時)/i);
+    var mM=s.match(/(\d+(?:\.\d+)?)\s*(?:mins?|分鐘|分)/i);
+    if(dM||hM||mM){
+      var total=0;
+      if(dM)total+=parseFloat(dM[1])*8;
+      if(hM)total+=parseFloat(hM[1]);
+      if(mM)total+=parseFloat(mM[1])/60;
+      return total;
+    }
     return 8;
   }
   /* 跟 leaveDaysForMonth 類似，但算的是「小時數」不是「天數」——扣薪的
@@ -29048,7 +29062,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202110645--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202111006--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
