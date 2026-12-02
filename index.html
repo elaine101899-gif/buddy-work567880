@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202123506';
+  var BUILD='20261202125212';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14244,7 +14244,12 @@ var PAYROLL=(function(){
     }
     var usedDaysNum=Math.round((usedHours/8)*100)/100;
     var remainNum=Math.round((days-usedDaysNum)*100)/100;
-    return {days:days,winStart:winStartIso,winEnd:winEndIso,used:usedDaysNum,remain:remainNum,usedDates:usedInfo.dates,usedNotes:usedInfo.notes||[]};
+    /* isStarter：這是剛到職未滿一年那個入門級距（3天的那種，半年起算
+       或入職即可用），不是正式的年度級距——「跨級距互轉」只在意正式
+       年度級距之間的銜接，往回推一層如果推到這種入門級距，不該被當成
+       「上一個級距」顯示出來（陳珮如之前的年資早就用完，跟現在這個
+       級距完全無關，顯示出來只會讓人誤會）。 */
+    return {days:days,winStart:winStartIso,winEnd:winEndIso,used:usedDaysNum,remain:remainNum,usedDates:usedInfo.dates,usedNotes:usedInfo.notes||[],isStarter:years<1};
   }
   /* 2026-12-02：少數老師（金佩樺、陳珮如）雇主特別同意，特休可以跨級距
      互轉，不是一到期就歸零、也不是每個級距各自獨立——這是個案例外，
@@ -14298,11 +14303,20 @@ var PAYROLL=(function(){
     var carryRemainNow=Math.round((carryIn-usedAgainstCarry)*100)/100;
     var effectiveCurDays=cur.days+Math.min(carryIn,0)-advance;
     var curRemainNow=Math.round((effectiveCurDays-usedAgainstCur)*100)/100;
+    /* 如果有手動覆蓋「這個級距已使用幾天」，而且比自動偵測到的日期少，
+       代表最後（日期最晚）那幾筆其實是「預支下一個級距」的假，不是這個
+       級距自己的——日期列表最後一筆標記起來（advanceDateIdx，從這個
+       index開始都算預支），顯示端用「預」標示，不要讓使用者看到「已使用
+       8天」卻列出9筆日期對不起來。 */
+    var advanceDateIdx=(hasCurOverride&&cur.used>usedInCur&&cur.usedDates.length)?cur.usedDates.length-1:-1;
     return {
       days:cur.days,winStart:cur.winStart,winEnd:cur.winEnd,used:usedAgainstCur,remain:curRemainNow,
-      usedDates:cur.usedDates,usedNotes:cur.usedNotes,
+      usedDates:cur.usedDates,usedNotes:cur.usedNotes,advanceDateIdx:advanceDateIdx,
       carry:true,
-      prevWinStart:prev?prev.winStart:null,prevWinEnd:prev?prev.winEnd:null,
+      /* prev 如果只是剛到職未滿一年那個入門級距（isStarter），不是正式
+         年度級距之間的銜接，不該顯示「上一個級距」這一行——用
+         prevWinStart=null 讓顯示端自然跳過。 */
+      prevWinStart:(prev&&!prev.isStarter)?prev.winStart:null,prevWinEnd:(prev&&!prev.isStarter)?prev.winEnd:null,
       prevDays:prev?prev.days:0,prevRemainNow:carryRemainNow
     };
   }
@@ -14504,7 +14518,7 @@ var PAYROLL=(function(){
         h+='<div style="font-size:.8rem;color:#555;line-height:1.8;">';
         h+='起算日：'+esc(_isoToRocSlash(anchorIso))+'<br>';
         h+='這個級距有 <b>'+info.days+'</b> 天（'+esc(_isoToRocSlash(info.winStart))+'～'+esc(_isoToRocSlash(info.winEnd))+'）<br>';
-        h+='已使用 <b>'+info.used+'</b> 天'+(info.usedDates.length?('：'+info.usedDates.map(function(d,i){return _isoToRocSlash(d)+(info.usedNotes[i]?' '+esc(info.usedNotes[i]):'');}).join('、')):'')+'<br>';
+        h+='已使用 <b>'+info.used+'</b> 天'+(info.usedDates.length?('：'+info.usedDates.map(function(d,i){return (info.advanceDateIdx===i?'預':'')+_isoToRocSlash(d)+(info.usedNotes[i]?' '+esc(info.usedNotes[i]):'');}).join('、')):'')+'<br>';
         h+='</div>';
         if(info.carry&&info.prevWinStart){
           h+='<div style="margin-top:6px;font-size:.85rem;color:'+(info.prevRemainNow<0?'#c0392b':'#1a7a4f')+';">'+esc(_isoToRocSlash(info.prevWinStart))+'～'+esc(_isoToRocSlash(info.prevWinEnd))+(info.prevRemainNow<0?'（上一個級距已休完，預支）透支 '+Math.abs(info.prevRemainNow):'（上一個級距遞延）剩餘 <b>'+info.prevRemainNow+'</b>')+' 天</div>';
@@ -14634,7 +14648,7 @@ var PAYROLL=(function(){
       s+='<div class="stext">天數：'+annualInfo.days+'天　期間：'+esc(_isoToRocSlash(annualInfo.winStart))+'～'+esc(_isoToRocSlash(annualInfo.winEnd))+'</div>';
       s+='<div class="stext">已用：'+annualInfo.used+'天　餘額：'+annualInfo.remain+'天</div>';
       if(annualInfo.carry&&annualInfo.prevWinStart)s+='<div class="stext">'+esc(_isoToRocSlash(annualInfo.prevWinStart))+'～'+esc(_isoToRocSlash(annualInfo.prevWinEnd))+(annualInfo.prevRemainNow<0?'（預支）透支：'+Math.abs(annualInfo.prevRemainNow):'（遞延）餘額：'+annualInfo.prevRemainNow)+'天</div>';
-      if(annualInfo.usedDates.length)s+='<div class="stext">已使用日期：'+annualInfo.usedDates.map(function(d,i){return _isoToRocSlash(d)+(annualInfo.usedNotes[i]?' '+esc(annualInfo.usedNotes[i]):'');}).join('、')+'</div>';
+      if(annualInfo.usedDates.length)s+='<div class="stext">已使用日期：'+annualInfo.usedDates.map(function(d,i){return (annualInfo.advanceDateIdx===i?'預':'')+_isoToRocSlash(d)+(annualInfo.usedNotes[i]?' '+esc(annualInfo.usedNotes[i]):'');}).join('、')+'</div>';
     }else{
       s+='<div class="stext">（尚未滿特休資格，或未填特休起算日）</div>';
     }
@@ -29108,7 +29122,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202123506--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202125212--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
