@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202094910';
+  var BUILD='20261202110645';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -11190,7 +11190,20 @@ var LEAVE=(function(){
       _detachLeaveFb();
       var ref=fb.ref(_FB_PATH+'/'+tid);
       _lFbRef=ref;
+      /* 2026-12-02：網路訊號不好的時候，.on('value') 可能一直收不到回應，
+         畫面會卡在「同步中…」永遠跑不出來，使用者完全沒有退路（只能
+         重開頁面）。改成等6秒還沒有回應的話，先用本機快取（可能是空的）
+         把畫面撐出來，之後真正的雲端回應到了，還是會照原本的邏輯重新
+         整理畫面，不會被這個逾時機制卡住、也不會重複建立假資料。 */
+      var _leaveFbSettled=false;
+      var _leaveFbTimeout=setTimeout(function(){
+        if(_leaveFbSettled)return;
+        _leaveFbSettled=true;
+        if(cb){cb(getTeacherForms(tid));cb=null;}
+      },6000);
       ref.on('value',function(snap){
+        clearTimeout(_leaveFbTimeout);
+        _leaveFbSettled=true;
         var d=snap.val()||{};
         var _dbg=document.getElementById('_leaveDbg');
         if(_dbg)_dbg.textContent='Firebase:'+Object.keys(d).length+'筆 路徑:'+_FB_PATH+'/'+tid;
@@ -29035,7 +29048,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202094910--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202110645--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
