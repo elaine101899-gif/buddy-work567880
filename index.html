@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202121925';
+  var BUILD='20261202123506';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -13710,7 +13710,7 @@ var PAYROLL=(function(){
      區塊顯示。到職日、特休起算日是分開兩個欄位——同一個人這兩個
      日期常常不一樣（特休優於法規，起算日通常比到職日早）。 */
   var FIELD_GROUPS=[
-    ['基本資料',[['birthday','生日','text'],['startDate','到職日','text'],['annualStartDate','特休起算日（優於法規）','text'],['earlyAnnualGrant','入職即可用滿半年的3天特休（整年都能用，不用等滿半年）','bool'],['annualBonusDays','特休加碼天數（老闆額外多給的，優於法規，加在這個級距裡）','num'],['annualCarryOver','特休可跨級距互轉（雇主特別同意：上一個級距沒休完，剩餘天數延到下一個級距優先用；或上一個級距已經休完、甚至通融多休，多休的天數從下一個級距扣）','bool'],['annualPrevRemainOverride','手動覆蓋「上一個級距」現在剩幾天（不填就用系統自動算的；只有系統抓的天數跟實際狀況對不起來才需要填，例如某天的假其實要算在下一個級距，不是這個級距）','num'],['annualAdvanceDays','這個級距要先扣掉幾天（上一個級距某一天的假，雇主同意先預支下一個級距的額度，不填＝0）','num'],['annualCurUsedOverride','手動覆蓋「這個級距」已使用幾天（不填就用系統自動算的；某天的假雖然日期落在這個級距，但已經講好算在下一個級距時才需要填）','num']]],
+    ['基本資料',[['birthday','生日','text'],['startDate','到職日','text'],['annualStartDate','特休起算日（優於法規）','text'],['earlyAnnualGrant','入職即可用滿半年的3天特休（整年都能用，不用等滿半年）','bool'],['annualBonusDays','特休加碼天數（老闆額外多給的，優於法規，加在這個級距裡）','num'],['annualCarryOver','特休可跨級距互轉（雇主特別同意：上一個級距沒休完，剩餘天數延到下一個級距優先用；或上一個級距已經休完、甚至通融多休，多休的天數從下一個級距扣）','bool']]],
     ['投保與底薪',[['insuredAmount','投保金額','num'],['baseSalary','底薪','num']]],
     ['加班（填分鐘，系統自動算錢）',[['otHours','加班時數（分鐘）','minutes'],['ot2Hours','逾時加班時數（分鐘）','minutes'],['lateDutyOtTime','晚值加班時間（紀錄用，文字自己填）','text'],['lateDutyOtAmt','晚值加班費（自己填金額）','num']]],
     ['津貼',[['dutyAllow','職務津貼','num'],['adminAllow','行政津貼','num'],['welfareAllow','福利津貼','num'],['examScore','學期考核','num'],['bonus','獎金','num']]],
@@ -29108,7 +29108,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202121925--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202123506--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
