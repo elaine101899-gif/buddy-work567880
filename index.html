@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202115550';
+  var BUILD='20261202121925';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -13566,6 +13566,15 @@ var PAYROLL=(function(){
   var curStep='list';
   var curPid=null,curName=null;
   var _saveTimer=null;
+  /* 2026-12-02：attachFb() 裡「正在編輯中的那份不要被雲端同步整包蓋過去」
+     這個保護，原本只要 pid===curPid 就一律跳過更新，沒有分「這是裝置
+     剛連上雲端的第一次同步」還是「真的在編輯中途收到新快照」——如果
+     使用者重新整理網頁之後很快就點回原本在看的那個人（curPid 很快被
+     設回同一個薪資期別），雲端真正帶回來的最新資料（例如行政人員剛
+     手動改過的特休設定）反而會被這個保護擋掉，整頁都看不到最新值，
+     重新整理也沒用。改成只有「裝置已經跟雲端完整同步過至少一次之後」
+     才啟用這個保護，第一次同步一定讓雲端資料整包蓋過本機快取。 */
+  var _syncedOnce=false;
 
   /* 薪資涵蓋的不只是班級老師，主管/機動/廚工也都要能領薪水、被加進
      薪資表——這幾位剛好就是之前排班表也遇到的同一批「不在班級名冊裡」
@@ -13811,21 +13820,30 @@ var PAYROLL=(function(){
     if(_fbRef){try{_fbRef.off('value');}catch(e){}}
     _fbAttachedCompany=CURRENT_COMPANY;
     db={};
+    _syncedOnce=false;
     _fbRef=fb.ref(FB_PATH);
     _fbRef.on('value',function(snap){
       var remote=snap.val()||{};
       /* 跟排班表一樣，正在編輯中的那份不要被雲端同步整包蓋過去，
-         避免存檔還沒完成就被舊快照蓋掉剛打的資料。 */
+         避免存檔還沒完成就被舊快照蓋掉剛打的資料。但這個保護只能用在
+         「真的在編輯中途」收到的後續快照——裝置剛連上雲端的第一次
+         同步，一定要讓雲端資料整包蓋過本機快取，不然重新整理網頁後
+         很快點回原本在看的那個人，雲端真正最新的資料反而會被這個
+         保護擋住，重新整理也看不到最新值（陳珮如特休設定就是這樣
+         卡住的）。 */
+      var skipGuard=!_syncedOnce;
+      _syncedOnce=true;
       Object.keys(remote).forEach(function(pid){
-        if(pid===curPid&&curStep!=='list')return;
+        if(!skipGuard&&pid===curPid&&curStep!=='list')return;
         db[pid]=remote[pid];
       });
       Object.keys(db).forEach(function(pid){
-        if(pid===curPid&&curStep!=='list')return;
+        if(!skipGuard&&pid===curPid&&curStep!=='list')return;
         if(!remote[pid])delete db[pid];
       });
       try{localStorage.setItem(_ckey(KEY),JSON.stringify(db));}catch(e){}
       if(curStep==='list')renderList();
+      else if(curStep==='person')renderPerson();
     });
   }
   function init(){
@@ -29090,7 +29108,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202115550--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202121925--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
