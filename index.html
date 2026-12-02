@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261202125212';
+  var BUILD='20261202130220';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14286,7 +14286,7 @@ var PAYROLL=(function(){
        這天的日期明明落在這個級距的日曆範圍裡，卻不該算進這個級距的
        已使用天數（因為已經講好算在下一個級距），自動統計抓不出來，
        要手動覆蓋。 */
-  function _annualLeaveCarryInfo(name,anchorIso,asOfIso,earlyGrant,pauseText,bonusDays,prevRemainOverride,advanceDays,curUsedOverride){
+  function _annualLeaveCarryInfo(name,anchorIso,asOfIso,earlyGrant,pauseText,bonusDays,prevRemainOverride,advanceDays,curUsedOverride,hidePrevLine,nextBonusDays,nextAdvanceDays){
     var cur=_annualLeaveInfo(name,anchorIso,asOfIso,earlyGrant,pauseText,bonusDays);
     if(!cur||!cur.winStart)return cur;
     var prevEnd=new Date(cur.winStart+'T00:00:00');
@@ -14309,15 +14309,35 @@ var PAYROLL=(function(){
        index開始都算預支），顯示端用「預」標示，不要讓使用者看到「已使用
        8天」卻列出9筆日期對不起來。 */
     var advanceDateIdx=(hasCurOverride&&cur.used>usedInCur&&cur.usedDates.length)?cur.usedDates.length-1:-1;
+    /* nextBonusDays/nextAdvanceDays：有些情況（陳珮如）行政人員想在「上一個
+       級距」那份薪資表（11月）就先看到「下一個級距」（12月開始）算出來
+       會剩幾天，不用等到12月那份才看得到。給了其中一個就順便算「下一個
+       級距」的資訊：從這個級距結束隔天開始算，bonusDays/advanceDays用
+       這兩個新參數（不是沿用這個級距自己的 bonusDays/advanceDays，因為
+       兩個級距的加碼天數/預支天數常常不一樣）。 */
+    var nextInfo=null;
+    if(nextBonusDays!==undefined||nextAdvanceDays!==undefined){
+      var nextStart=new Date(cur.winEnd+'T00:00:00');
+      nextStart.setDate(nextStart.getDate()+1);
+      var nextStartIso=nextStart.getFullYear()+'-'+String(nextStart.getMonth()+1).padStart(2,'0')+'-'+String(nextStart.getDate()).padStart(2,'0');
+      var nextRaw=_annualLeaveInfo(name,anchorIso,nextStartIso,earlyGrant,pauseText,nextBonusDays||0);
+      if(nextRaw&&nextRaw.winStart){
+        var nextAdv=parseFloat(nextAdvanceDays)||0;
+        nextInfo={winStart:nextRaw.winStart,winEnd:nextRaw.winEnd,remain:Math.round((nextRaw.days-nextAdv)*100)/100};
+      }
+    }
     return {
       days:cur.days,winStart:cur.winStart,winEnd:cur.winEnd,used:usedAgainstCur,remain:curRemainNow,
       usedDates:cur.usedDates,usedNotes:cur.usedNotes,advanceDateIdx:advanceDateIdx,
       carry:true,
       /* prev 如果只是剛到職未滿一年那個入門級距（isStarter），不是正式
          年度級距之間的銜接，不該顯示「上一個級距」這一行——用
-         prevWinStart=null 讓顯示端自然跳過。 */
-      prevWinStart:(prev&&!prev.isStarter)?prev.winStart:null,prevWinEnd:(prev&&!prev.isStarter)?prev.winEnd:null,
-      prevDays:prev?prev.days:0,prevRemainNow:carryRemainNow
+         prevWinStart=null 讓顯示端自然跳過。hidePrevLine 則是行政人員
+         手動決定這份薪資表不需要顯示上一個級距那行（陳珮如12月那份，
+         因為上一個級距的結算已經改成顯示在11月那份了，12月不用重複）。 */
+      prevWinStart:(prev&&!prev.isStarter&&!hidePrevLine)?prev.winStart:null,prevWinEnd:(prev&&!prev.isStarter&&!hidePrevLine)?prev.winEnd:null,
+      prevDays:prev?prev.days:0,prevRemainNow:carryRemainNow,
+      nextWinStart:nextInfo?nextInfo.winStart:null,nextWinEnd:nextInfo?nextInfo.winEnd:null,nextRemainNow:nextInfo?nextInfo.remain:null
     };
   }
   function renderPerson(){
@@ -14510,7 +14530,7 @@ var PAYROLL=(function(){
       var roc=_rocFromLabel(p.label);
       var asOfIso=roc?(new Date(parseInt(roc.y,10)+1911,roc.m,0)).toISOString().slice(0,10):null;
       var info=rec.annualCarryOver
-        ?_annualLeaveCarryInfo(curName,anchorIso,asOfIso,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride)
+        ?_annualLeaveCarryInfo(curName,anchorIso,asOfIso,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride,rec.annualHidePrevLine,rec.annualNextBonusDays,rec.annualNextAdvanceDays)
         :_annualLeaveInfo(curName,anchorIso,asOfIso,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays);
       if(!info||info.days===0){
         h+='<div style="font-size:.8rem;color:#999;">起算日：'+esc(_isoToRocSlash(anchorIso))+'　目前還沒滿6個月，還沒有特休可以用。</div>';
@@ -14525,6 +14545,9 @@ var PAYROLL=(function(){
           h+='<div style="margin-top:2px;font-weight:800;font-size:1.1rem;color:'+(info.remain<0?'#c0392b':'#1a7a4f')+';">'+esc(_isoToRocSlash(info.winStart))+'～'+esc(_isoToRocSlash(info.winEnd))+'（這個級距）剩餘 '+info.remain+' 天</div>';
         }else{
           h+='<div style="margin-top:6px;font-weight:800;font-size:1.1rem;color:'+(info.remain<0?'#c0392b':'#1a7a4f')+';">剩餘 '+info.remain+' 天</div>';
+        }
+        if(info.carry&&info.nextWinStart){
+          h+='<div style="margin-top:6px;font-size:.85rem;color:'+(info.nextRemainNow<0?'#c0392b':'#1a7a4f')+';">'+esc(_isoToRocSlash(info.nextWinStart))+'～'+esc(_isoToRocSlash(info.nextWinEnd))+'（下一個級距，預先試算）剩餘 <b>'+info.nextRemainNow+'</b> 天</div>';
         }
       }
     }
@@ -14642,12 +14665,13 @@ var PAYROLL=(function(){
     var annualIso=_rocDateToIso(rec.annualStartDate);
     var annualAsOf=roc?(new Date(parseInt(roc.y,10)+1911,roc.m,0)).toISOString().slice(0,10):null;
     var annualInfo=annualIso?(rec.annualCarryOver
-      ?_annualLeaveCarryInfo(name,annualIso,annualAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride)
+      ?_annualLeaveCarryInfo(name,annualIso,annualAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride,rec.annualHidePrevLine,rec.annualNextBonusDays,rec.annualNextAdvanceDays)
       :_annualLeaveInfo(name,annualIso,annualAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays)):null;
     if(annualInfo&&annualInfo.days>0){
       s+='<div class="stext">天數：'+annualInfo.days+'天　期間：'+esc(_isoToRocSlash(annualInfo.winStart))+'～'+esc(_isoToRocSlash(annualInfo.winEnd))+'</div>';
       s+='<div class="stext">已用：'+annualInfo.used+'天　餘額：'+annualInfo.remain+'天</div>';
       if(annualInfo.carry&&annualInfo.prevWinStart)s+='<div class="stext">'+esc(_isoToRocSlash(annualInfo.prevWinStart))+'～'+esc(_isoToRocSlash(annualInfo.prevWinEnd))+(annualInfo.prevRemainNow<0?'（預支）透支：'+Math.abs(annualInfo.prevRemainNow):'（遞延）餘額：'+annualInfo.prevRemainNow)+'天</div>';
+      if(annualInfo.carry&&annualInfo.nextWinStart)s+='<div class="stext">'+esc(_isoToRocSlash(annualInfo.nextWinStart))+'～'+esc(_isoToRocSlash(annualInfo.nextWinEnd))+'（下一個級距，預先試算）餘額：'+annualInfo.nextRemainNow+'天</div>';
       if(annualInfo.usedDates.length)s+='<div class="stext">已使用日期：'+annualInfo.usedDates.map(function(d,i){return (annualInfo.advanceDateIdx===i?'預':'')+_isoToRocSlash(d)+(annualInfo.usedNotes[i]?' '+esc(annualInfo.usedNotes[i]):'');}).join('、')+'</div>';
     }else{
       s+='<div class="stext">（尚未滿特休資格，或未填特休起算日）</div>';
@@ -14719,7 +14743,7 @@ var PAYROLL=(function(){
       var _vacRoc=_rocFromLabel(p.label);
       var _vacAsOf=_vacRoc?(new Date(parseInt(_vacRoc.y,10)+1911,_vacRoc.m,0)).toISOString().slice(0,10):null;
       var _vacInfo=rec.annualCarryOver
-        ?_annualLeaveCarryInfo(name,_vacAnchor,_vacAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride)
+        ?_annualLeaveCarryInfo(name,_vacAnchor,_vacAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays,rec.annualPrevRemainOverride,rec.annualAdvanceDays,rec.annualCurUsedOverride,rec.annualHidePrevLine,rec.annualNextBonusDays,rec.annualNextAdvanceDays)
         :_annualLeaveInfo(name,_vacAnchor,_vacAsOf,rec.earlyAnnualGrant,rec.parentalText,rec.annualBonusDays);
       if(_vacInfo&&_vacInfo.days>0){
         if(_vacInfo.carry&&_vacInfo.prevWinStart){
@@ -29122,7 +29146,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202125212--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261202130220--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
