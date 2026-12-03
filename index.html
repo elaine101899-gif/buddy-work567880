@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261203140958';
+  var BUILD='20261203185958';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -5043,6 +5043,17 @@ function _rosterKidsAsOf(cls,dateStr){
         </div>
       </div>
     </div>
+    <div class="hcard c-amb" onclick="GO('behavior')">
+      <div class="hcard-in">
+        <div class="hcard-img"><img src="images/forms_leave.png" alt=""></div>
+        <div class="hcard-body">
+          <div class="hcard-lbl">BEHAVIOR GUIDANCE</div>
+          <div class="hcard-title">行為輔導單</div>
+          <div class="hcard-desc">托育人員行為輔導紀錄</div>
+          <div class="hcard-arr">&#x203A;</div>
+        </div>
+      </div>
+    </div>
     <div class="hcard c-amb" onclick="GO('incident')">
       <div class="hcard-in">
         <div class="hcard-img"><img src="images/forms_incident.png" alt=""></div>
@@ -5332,6 +5343,17 @@ function _rosterKidsAsOf(cls,dateStr){
     <div class="admin-hero-title">升班交接單</div>
   </div>
   <div id="promoteWrap" style="padding-bottom:40px;"></div>
+</div>
+
+<!-- ═══ BEHAVIOR GUIDANCE（行為輔導單） ═══ -->
+<div class="pg" id="pg-behavior">
+  <div class="admin-hero">
+    <button class="admin-back-btn" onclick="GO('forms-menu')">&#x2190; 各式表單</button>
+    <img class="admin-hero-deco" src="images/forms_leave.png" alt="">
+    <div class="admin-hero-eyebrow">BEHAVIOR GUIDANCE</div>
+    <div class="admin-hero-title">行為輔導單</div>
+  </div>
+  <div id="behaviorWrap" style="padding-bottom:40px;"></div>
 </div>
 
 <!-- ═══ ENTEROVIRUS CASE FORM ═══ -->
@@ -6395,6 +6417,7 @@ function GO(id, _roleRetry) {
   if (id === 'leave-cook') { if (typeof LEAVE_COOK !== 'undefined') LEAVE_COOK.init(); }
   if (id === 'incident') { if (typeof INCIDENT !== 'undefined') INCIDENT.init(); }
   if (id === 'promote') { if (typeof PROMOTE !== 'undefined') PROMOTE.init(); }
+  if (id === 'behavior') { if (typeof BEHAVIOR !== 'undefined') BEHAVIOR.init(); }
   if (id === 'enterovirus') { if (typeof ENTEROVIRUS !== 'undefined') ENTEROVIRUS.init(); }
   if (id === 'pj-h-3-1-1-1') { if (typeof GROWTHCASE !== 'undefined') GROWTHCASE.init(); }
   if (id === 'pj-h-3-1-1-2') { if (typeof DEVCHECKCASE !== 'undefined') DEVCHECKCASE.init(); }
@@ -15951,6 +15974,359 @@ var PROMOTE=(function(){
   }
 
   return{init:init,newForm:newForm,editForm:editForm,backToList:backToList,saveForm:saveForm,deleteForm:deleteForm,downloadFid:downloadFid,download:download,onChildSel:onChildSel,openHandoverSig:openHandoverSig,openDirectorSig:openDirectorSig};
+})();
+
+/* ═══ 托育人員行為輔導單（BEHAVIOR）═══
+   照紙本「托育人員行為輔導紀錄」單欄位：日期／輔導會議出席名單（主任、
+   主管、托育人員）／發生地點過程及對象／中心主管的輔導和改善建議／
+   老師自己的改善方法，最下面托育人員／主管／主任三個簽名欄。跟升班
+   交接單一樣是扁平列表（不分班），按建立時間新到舊排序；另外加兩張
+   橫式照片上傳（跟事故單同一套壓縮上傳邏輯）。 */
+var BEHAVIOR=(function(){
+  var KEY='xiaoBudiBehaviorV1',FB_PATH='xiaobuddyBehavior';
+  var curFid='',curStep='list';
+  var db={};
+  var _bPhotos={1:null,2:null};
+
+  function loadLocal(){
+    try{db=JSON.parse(localStorage.getItem(_ckey(KEY))||'{}');}catch(e){db={};}
+  }
+  function _wrap(){return document.getElementById('behaviorWrap');}
+  function saveAll(){
+    try{localStorage.setItem(_ckey(KEY),JSON.stringify(db));}catch(e){}
+  }
+  function pushFb(fid,data){
+    try{var fb=_fbInit();if(!fb)return;fb.ref(FB_PATH+'/'+fid).set(data);}catch(e){}
+  }
+  function loadFb(cb){
+    try{
+      var fb=_fbInit();if(!fb){cb();return;}
+      fb.ref(FB_PATH).once('value',function(snap){
+        var d=snap.val()||{};
+        Object.keys(d).forEach(function(fid){db[fid]=d[fid];});
+        saveAll();cb();
+      });
+    }catch(e){cb();}
+  }
+  /* 本機照片（dataURL）體積大，跟升班交接單一樣另外存一份到本機離線庫
+     （_xbdDB），避免只靠 localStorage 容量不夠把整包資料存丟。 */
+  function _loadPhotosFromIDB(cb){
+    if(typeof _xbdDB==='undefined'){if(cb)cb();return;}
+    _xbdDB.get(_ckey(KEY),function(raw){
+      if(raw){try{
+        var idb=JSON.parse(raw);
+        Object.keys(idb).forEach(function(fid){
+          if(!db[fid])db[fid]=idb[fid];
+          else{
+            if(idb[fid].photo1)db[fid].photo1=idb[fid].photo1;
+            if(idb[fid].photo2)db[fid].photo2=idb[fid].photo2;
+          }
+        });
+      }catch(e){}}
+      if(cb)cb();
+    });
+  }
+
+  function v(id){var e=document.getElementById(id);return e?(e.value||''):'';}
+  function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function pe(s){return (s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function _compressPhoto(src,cb){var img=new Image();img.onload=function(){var MAX=1200,w=img.naturalWidth,h=img.naturalHeight;var sc=Math.min(1,MAX/Math.max(w,h));var cw=Math.round(w*sc),ch=Math.round(h*sc);var cvs=document.createElement('canvas');cvs.width=cw;cvs.height=ch;cvs.getContext('2d').drawImage(img,0,0,cw,ch);cb(cvs.toDataURL('image/jpeg',0.75));};img.onerror=function(){cb(src);};img.src=src;}
+
+  /* ─── 列表 ─── */
+  function renderList(){
+    var fids=Object.keys(db).sort(function(a,b){return (db[b].createdAt||0)-(db[a].createdAt||0);});
+    var h='<div class="rec-hero" style="background:#FBEAEA;">';
+    h+='<div class="rec-hero-mid"><span class="rec-hero-circle">&#x1F4DD;</span><span class="rec-hero-title">行為輔導單</span></div>';
+    h+='<button class="rec-hero-add" style="background:#C0392B;" onclick="BEHAVIOR.newForm()">＋ 新增</button>';
+    h+='</div>';
+    h+='<div style="max-width:680px;margin:0 auto;padding:16px;">';
+    if(!fids.length){
+      h+='<div style="text-align:center;padding:40px;color:#aaa;font-size:.9rem;">尚無行為輔導紀錄<br><br><button onclick="BEHAVIOR.newForm()" style="padding:12px 24px;background:#C0392B;color:#fff;border:none;border-radius:999px;font-size:.9rem;font-weight:800;cursor:pointer;font-family:\'Noto Sans TC\',sans-serif;">＋ 新增第一份紀錄</button></div>';
+    } else {
+      fids.forEach(function(fid){
+        var d=db[fid];
+        var dateStr=d.bDate||'（未填日期）';
+        var teacherName=d.bTeacher||'（未填姓名）';
+        h+='<div class="rec-item-card">';
+        h+='<div class="rec-item-top" onclick="BEHAVIOR.editForm(\''+fid+'\')">';
+        h+='<span class="rec-item-circle" style="background:#FBEAEA;color:#C0392B;">'+esc(teacherName.charAt(0))+'</span>';
+        h+='<div class="rec-item-body"><div class="rec-item-name">'+esc(teacherName)+'</div>';
+        h+='<span class="rec-item-date">'+esc(dateStr)+'</span></div>';
+        h+='</div>';
+        h+='<div class="rec-item-btns">';
+        h+='<button class="rec-btn" style="background:#FBEAEA;color:#C0392B;" onclick="BEHAVIOR.editForm(\''+fid+'\')">編輯</button>';
+        h+='<button class="rec-btn rec-btn-print" onclick="BEHAVIOR.downloadFid(\''+fid+'\')">列印</button>';
+        h+='<button class="rec-btn rec-btn-del" onclick="BEHAVIOR.deleteForm(\''+fid+'\')">刪除</button>';
+        h+='</div></div>';
+      });
+    }
+    h+='</div>';
+    return h;
+  }
+
+  /* ─── 表單（完全照紙本「托育人員行為輔導紀錄」欄位）─── */
+  function renderForm(d){
+    var h='<div style="max-width:700px;margin:0 auto;padding:12px 0 24px;">';
+    h+='<button onclick="BEHAVIOR.backToList()" style="background:none;border:none;color:var(--teal);font-size:.9rem;cursor:pointer;padding:0 0 12px;">← 返回列表</button>';
+    h+='<div class="df-sec">';
+    (function(){
+      if(typeof window._asrPreload115==='undefined'&&typeof window._asrPreload==='undefined')return;
+      var clsLabelMap={baby:'寶寶班',crawl:'爬爬班',run:'跑跑班'};
+      h+='<div style="margin-bottom:10px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">快速選擇托育人員</div>';
+      h+='<select id="bTeacherSel" class="df-inp" style="width:100%;" onchange="BEHAVIOR.onTeacherSel()">';
+      h+='<option value="">── 選擇托育人員（自動填入姓名）──</option>';
+      var autoYr=(new Date()>=new Date(2026,7,1))?'115':'114';
+      var pl=window['_asrPreload'+autoYr]||window._asrPreload||{};
+      (pl.teachers||[]).forEach(function(t){h+='<option value="'+esc(t.name)+'">【'+(clsLabelMap[t.cls]||'')+'】'+esc(t.name)+'</option>';});
+      h+='</select></div>';
+    })();
+    h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><div style="flex:1;min-width:160px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">托育人員姓名</div><input type="text" id="bTeacher" class="df-inp" style="width:100%;" placeholder="請填寫" value="'+esc(d.bTeacher||'')+'"></div>';
+    h+='<div style="flex:1;min-width:120px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">日期</div><input type="date" id="bDate" class="df-inp" style="width:100%;" value="'+esc(d.bDate||'')+'"></div></div>';
+    h+='</div>';
+    /* 輔導會議出席名單 */
+    h+='<div class="df-sec"><div class="df-lbl">輔導會議出席名單</div>';
+    h+='<div style="display:flex;gap:8px;flex-wrap:wrap;">';
+    h+='<div style="flex:1;min-width:130px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">主任</div><input type="text" id="bDirectorName" class="df-inp" style="width:100%;" value="'+esc(d.bDirectorName!==undefined?d.bDirectorName:_directorName())+'"></div>';
+    h+='<div style="flex:1;min-width:130px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">主管</div><input type="text" id="bSupervisorName" class="df-inp" style="width:100%;" value="'+esc(d.bSupervisorName||'')+'"></div>';
+    h+='<div style="flex:1;min-width:130px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">托育人員</div><input type="text" id="bAttendTeacher" class="df-inp" style="width:100%;" value="'+esc(d.bAttendTeacher!==undefined?d.bAttendTeacher:(d.bTeacher||''))+'"></div>';
+    h+='</div></div>';
+    /* 發生地點、過程及對象 */
+    h+='<div class="df-sec"><div class="df-lbl">發生地點、過程及對象</div>';
+    h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">';
+    h+='<div style="flex:1;min-width:130px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">地點</div><input type="text" id="bLocation" class="df-inp" style="width:100%;" value="'+esc(d.bLocation||'')+'"></div>';
+    h+='<div style="flex:1;min-width:130px;"><div style="font-size:.72rem;color:#666;margin-bottom:3px;">對象</div><input type="text" id="bObject" class="df-inp" style="width:100%;" value="'+esc(d.bObject||'')+'"></div>';
+    h+='</div>';
+    h+='<div style="font-size:.72rem;color:#666;margin-bottom:3px;">過程</div><textarea id="bProcess" class="df-ta" style="min-height:90px;">'+pe(d.bProcess||'')+'</textarea>';
+    h+='</div>';
+    /* 中心主管的輔導和改善建議 */
+    h+='<div class="df-sec"><div class="df-lbl">中心主管的輔導和改善建議</div><textarea id="bAdvice" class="df-ta" style="min-height:110px;">'+pe(d.bAdvice||'')+'</textarea></div>';
+    /* 老師自己的改善方法 */
+    h+='<div class="df-sec"><div class="df-lbl">老師自己的改善方法</div><textarea id="bSelfImprove" class="df-ta" style="min-height:110px;">'+pe(d.bSelfImprove||'')+'</textarea></div>';
+    /* 照片 */
+    h+='<div class="df-sec"><div class="df-lbl">📷 現場照片（橫式）</div>';
+    h+='<div style="display:flex;gap:12px;margin-top:8px;">';
+    h+='<div id="bPhoto1Box" style="flex:1;min-height:160px;border:2px dashed #ccc;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:#fafafa;" onclick="BEHAVIOR.uploadPhoto(1)">';
+    if(_bPhotos[1]||d.photo1){h+='<img src="'+(_bPhotos[1]||d.photo1)+'" style="width:100%;height:100%;object-fit:contain;">';}
+    else{h+='<div style="text-align:center;color:#bbb;font-size:.82rem;padding:8px;">📷<br>點擊上傳<br>照片 1</div>';}
+    h+='</div>';
+    h+='<div id="bPhoto2Box" style="flex:1;min-height:160px;border:2px dashed #ccc;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:#fafafa;" onclick="BEHAVIOR.uploadPhoto(2)">';
+    if(_bPhotos[2]||d.photo2){h+='<img src="'+(_bPhotos[2]||d.photo2)+'" style="width:100%;height:100%;object-fit:contain;">';}
+    else{h+='<div style="text-align:center;color:#bbb;font-size:.82rem;padding:8px;">📷<br>點擊上傳<br>照片 2</div>';}
+    h+='</div>';
+    h+='</div>';
+    h+='<input type="file" id="bPhotoInput1" accept="image/*" style="display:none">';
+    h+='<input type="file" id="bPhotoInput2" accept="image/*" style="display:none">';
+    h+='</div>';
+    /* 簽名區 */
+    h+='<div class="df-sec"><div class="df-lbl">簽名</div>';
+    h+='<div style="display:flex;gap:8px;flex-wrap:wrap;">';
+    [['bTeacherSig','托育人員','openTeacherSig'],['bSupervisorSig','主管','openSupervisorSig'],['bDirectorSig','主任','openDirectorSig']].forEach(function(row){
+      var key=row[0],label=row[1],fn=row[2];
+      h+='<div style="flex:1;min-width:130px;">';
+      h+='<div style="font-size:.72rem;color:#666;margin-bottom:3px;">'+label+'簽名</div>';
+      if(d[key]){
+        h+='<img id="'+key+'Img" src="'+d[key]+'" onclick="BEHAVIOR.'+fn+'()" style="height:52px;border:1px solid #ddd;border-radius:6px;background:#fff;cursor:pointer;display:block;margin-bottom:4px;">';
+        h+='<button id="'+key+'Btn" onclick="BEHAVIOR.'+fn+'()" type="button" style="padding:4px 10px;border-radius:8px;border:1px solid #ccc;background:#f5f5f5;color:#666;font-size:.72rem;cursor:pointer;">重新簽名</button>';
+      } else {
+        h+='<button id="'+key+'Btn" onclick="BEHAVIOR.'+fn+'()" type="button" style="width:100%;padding:16px 8px;border-radius:10px;border:1.5px dashed #aaa;background:#fafafa;color:#888;font-size:.8rem;cursor:pointer;">✍️ 點此<br>簽名</button>';
+        h+='<img id="'+key+'Img" src="" style="display:none;height:52px;border:1px solid #ddd;border-radius:6px;background:#fff;margin-top:4px;">';
+      }
+      h+='</div>';
+    });
+    h+='</div></div>';
+    /* 按鈕 */
+    h+='<div class="lf-btns" style="flex-wrap:wrap;">';
+    h+='<button class="lf-save-btn b-save-btn" onclick="BEHAVIOR.saveForm()">💾 儲存</button>';
+    h+='<button class="lf-dl-btn" onclick="BEHAVIOR.download()">🖨️ 列印</button>';
+    h+='</div>';
+    h+='</div>';
+    return h;
+  }
+
+  function collectData(){
+    /* bTeacherSig/bSupervisorSig/bDirectorSig/photo1/photo2 不在這個清單——
+       簽名由各自 open*Sig() 的 callback 直接寫進 db[curFid]，照片由
+       uploadPhoto() 直接寫進 db[curFid]，這裡從 db[curFid] clone 出來的 d
+       已經帶著，不用也不能用 v(id) 去讀。 */
+    var d=JSON.parse(JSON.stringify(db[curFid]||{}));
+    ['bTeacher','bDate','bDirectorName','bSupervisorName','bAttendTeacher',
+     'bLocation','bObject','bProcess','bAdvice','bSelfImprove'
+    ].forEach(function(id){d[id]=v(id);});
+    return d;
+  }
+
+  function init(){
+    curStep='list';curFid='';
+    loadLocal();
+    var w=_wrap();if(!w)return;
+    w.innerHTML=renderList();
+    _loadPhotosFromIDB(function(){
+      if(curStep==='list'&&_wrap())_wrap().innerHTML=renderList();
+    });
+    loadFb(function(){if(curStep==='list')w.innerHTML=renderList();});
+  }
+  function backToList(){curStep='list';_wrap().innerHTML=renderList();}
+  function newForm(){
+    curFid='f'+Date.now();
+    var today=new Date();
+    var yy=today.getFullYear()+'-'+(('0'+(today.getMonth()+1)).slice(-2))+'-'+(('0'+today.getDate()).slice(-2));
+    db[curFid]={createdAt:Date.now(),bDate:yy};
+    _bPhotos={1:null,2:null};
+    curStep='form';_wrap().innerHTML=renderForm(db[curFid]);
+  }
+  function editForm(fid){
+    curFid=fid;var d=db[fid]||{};
+    _bPhotos={1:d.photo1||null,2:d.photo2||null};
+    curStep='form';_wrap().innerHTML=renderForm(d);
+    /* 若本機缺少照片，從 Firebase 補抓（跟事故單同一套邏輯） */
+    if(!_bPhotos[1]||!_bPhotos[2]){
+      try{var fb=_fbInit();if(fb){
+        fb.ref(FB_PATH+'/'+fid).once('value',function(snap){
+          var fd=snap.val();if(!fd)return;
+          var updated=false;
+          if(fd.photo1&&!_bPhotos[1]){_bPhotos[1]=fd.photo1;db[fid].photo1=fd.photo1;updated=true;}
+          if(fd.photo2&&!_bPhotos[2]){_bPhotos[2]=fd.photo2;db[fid].photo2=fd.photo2;updated=true;}
+          if(updated){
+            saveAll();
+            var b1=document.getElementById('bPhoto1Box');
+            var b2=document.getElementById('bPhoto2Box');
+            if(_bPhotos[1]&&b1)b1.innerHTML='<img src="'+_bPhotos[1]+'" style="width:100%;height:100%;object-fit:contain;">';
+            if(_bPhotos[2]&&b2)b2.innerHTML='<img src="'+_bPhotos[2]+'" style="width:100%;height:100%;object-fit:contain;">';
+          }
+        });
+      }}catch(e){}
+    }
+  }
+  function onTeacherSel(){
+    var sel=document.getElementById('bTeacherSel');if(!sel||!sel.value)return;
+    var nameEl=document.getElementById('bTeacher');
+    if(nameEl)nameEl.value=sel.value;
+    var attendEl=document.getElementById('bAttendTeacher');
+    if(attendEl&&!attendEl.value)attendEl.value=sel.value;
+  }
+  function openTeacherSig(){
+    var d=db[curFid];if(!d)return;
+    _sigPad.open('托育人員簽名',d.bTeacherSig||'',function(dataURL){
+      d.bTeacherSig=dataURL;
+      var img=document.getElementById('bTeacherSigImg');
+      var btn=document.getElementById('bTeacherSigBtn');
+      if(img){img.src=dataURL;img.style.display='';}
+      if(btn){btn.textContent='重新簽名';btn.style.cssText='padding:4px 10px;border-radius:8px;border:1px solid #ccc;background:#f5f5f5;color:#666;font-size:.72rem;cursor:pointer;';}
+    });
+  }
+  function openSupervisorSig(){
+    var d=db[curFid];if(!d)return;
+    _sigPad.open('主管簽名',d.bSupervisorSig||'',function(dataURL){
+      d.bSupervisorSig=dataURL;
+      var img=document.getElementById('bSupervisorSigImg');
+      var btn=document.getElementById('bSupervisorSigBtn');
+      if(img){img.src=dataURL;img.style.display='';}
+      if(btn){btn.textContent='重新簽名';btn.style.cssText='padding:4px 10px;border-radius:8px;border:1px solid #ccc;background:#f5f5f5;color:#666;font-size:.72rem;cursor:pointer;';}
+    });
+  }
+  function openDirectorSig(){
+    var d=db[curFid];if(!d)return;
+    _sigPad.open('主任簽章',d.bDirectorSig||'',function(dataURL){
+      d.bDirectorSig=dataURL;
+      var img=document.getElementById('bDirectorSigImg');
+      var btn=document.getElementById('bDirectorSigBtn');
+      if(img){img.src=dataURL;img.style.display='';}
+      if(btn){btn.textContent='重新簽名';btn.style.cssText='padding:4px 10px;border-radius:8px;border:1px solid #ccc;background:#f5f5f5;color:#666;font-size:.72rem;cursor:pointer;';}
+    });
+  }
+  function saveForm(){
+    var d=collectData();
+    var ex=db[curFid]||{};
+    d.createdAt=ex.createdAt||Date.now();d.updatedAt=Date.now();
+    db[curFid]=d;saveAll();pushFb(curFid,d);
+    var btn=document.querySelector('#behaviorWrap .b-save-btn');
+    if(btn){btn.textContent='✅ 已儲存';setTimeout(function(){btn.textContent='💾 儲存';},1500);}
+  }
+  function deleteForm(fid){
+    if(!confirm('確定要刪除這份行為輔導單嗎？此操作無法復原。'))return;
+    try{var fb=_fbInit();if(fb)fb.ref(FB_PATH+'/'+fid).remove();}catch(e){}
+    delete db[fid];saveAll();
+    _wrap().innerHTML=renderList();
+  }
+  function downloadFid(fid){
+    var d=db[fid];if(!d)return;
+    _doPrint(_buildHTML(d));
+  }
+  function download(){
+    saveForm();var d=db[curFid]||{};
+    _doPrint(_buildHTML(d));
+  }
+  function _doPrint(h){
+    var w=null;try{w=window.open('','_blank');}catch(e){}
+    if(w){w.document.write(h);w.document.close();setTimeout(function(){try{w.print();}catch(e){}},600);}
+    else{
+      var ifr=document.createElement('iframe');
+      ifr.style.cssText='position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;border:0;';
+      document.body.appendChild(ifr);
+      ifr.contentDocument.open();ifr.contentDocument.write(h);ifr.contentDocument.close();
+      setTimeout(function(){try{ifr.contentWindow.focus();ifr.contentWindow.print();}catch(e){}setTimeout(function(){document.body.removeChild(ifr);},3000);},600);
+    }
+  }
+
+  /* ─── 照片上傳 ─── */
+  function uploadPhoto(n){
+    var inp=document.getElementById('bPhotoInput'+n);if(!inp)return;
+    inp.onchange=function(){
+      var f=inp.files[0];if(!f)return;
+      var reader=new FileReader();
+      reader.onload=function(e){
+        _compressPhoto(e.target.result,function(compressed){
+          _bPhotos[n]=compressed;
+          var d=collectData();if(_bPhotos[1])d.photo1=_bPhotos[1];if(_bPhotos[2])d.photo2=_bPhotos[2];
+          var ex=db[curFid]||{};d.createdAt=ex.createdAt||Date.now();
+          db[curFid]=d;saveAll();pushFb(curFid,d);
+          var box=document.getElementById('bPhoto'+n+'Box');
+          if(box)box.innerHTML='<img src="'+compressed+'" style="width:100%;height:100%;object-fit:contain;">';
+        });
+      };
+      reader.readAsDataURL(f);
+    };
+    inp.click();
+  }
+
+  /* ─── 列印 HTML（版面照紙本單一頁 A4，最後附兩張橫式照片） ─── */
+  function _buildHTML(d){
+    var p='<!DOCTYPE html><html><head><meta charset="utf-8"><title>托育人員行為輔導紀錄</title><style>';
+    p+='*{box-sizing:border-box;margin:0;padding:0;}';
+    p+='body{font-family:"微軟正黑體","Noto Sans TC",sans-serif;font-size:11pt;padding:20px 28px;color:#111;}';
+    p+='h1{font-size:17pt;text-align:center;margin-bottom:14px;}';
+    p+='.row{margin-bottom:9px;line-height:1.7;}';
+    p+='.sec-title{font-weight:700;margin:12px 0 5px;}';
+    p+='.box{border:1px solid #999;border-radius:6px;padding:8px 10px;min-height:60px;white-space:pre-wrap;margin-bottom:4px;}';
+    p+='.ul{text-decoration:underline;padding:0 4px;min-width:60px;display:inline-block;}';
+    p+='.photos{display:flex;gap:10px;margin-top:16px;}';
+    p+='.photos img{flex:1;width:50%;max-height:260px;object-fit:contain;border:1px solid #ccc;border-radius:6px;}';
+    p+='@media print{body{padding:10mm 14mm;}}';
+    p+='</style></head><body>';
+    p+='<h1>托育人員行為輔導紀錄</h1>';
+    p+='<div class="row">日期：<span class="ul">'+esc(d.bDate||'')+'</span></div>';
+    p+='<div class="row">輔導會議出席名單：主任－<span class="ul">'+esc(d.bDirectorName||'')+'</span>　主管－<span class="ul">'+esc(d.bSupervisorName||'')+'</span>　托育人員－<span class="ul">'+esc(d.bAttendTeacher||'')+'</span></div>';
+    p+='<div class="sec-title">發生地點、過程及對象</div>';
+    p+='<div class="row">地點：<span class="ul">'+esc(d.bLocation||'')+'</span>　對象：<span class="ul">'+esc(d.bObject||'')+'</span></div>';
+    p+='<div class="box">'+pe(d.bProcess||'')+'</div>';
+    p+='<div class="sec-title">中心主管的輔導和改善建議</div><div class="box" style="min-height:90px;">'+pe(d.bAdvice||'')+'</div>';
+    p+='<div class="sec-title">老師自己的改善方法</div><div class="box" style="min-height:90px;">'+pe(d.bSelfImprove||'')+'</div>';
+    p+='<div class="row" style="margin-top:20px;display:flex;justify-content:space-between;">';
+    p+='<span>托育人員：'+(d.bTeacherSig?'<img src="'+d.bTeacherSig+'" style="height:34px;vertical-align:middle;">':'<span class="ul">'+esc(d.bTeacher||'')+'</span>')+'</span>';
+    p+='<span>主管：'+(d.bSupervisorSig?'<img src="'+d.bSupervisorSig+'" style="height:34px;vertical-align:middle;">':'<span class="ul">'+esc(d.bSupervisorName||'')+'</span>')+'</span>';
+    p+='<span>主任：'+(d.bDirectorSig?'<img src="'+d.bDirectorSig+'" style="height:34px;vertical-align:middle;">':'<span class="ul">'+esc(d.bDirectorName||'')+'</span>')+'</span>';
+    p+='</div>';
+    if(d.photo1||d.photo2){
+      p+='<div class="photos">';
+      if(d.photo1)p+='<img src="'+d.photo1+'">';
+      if(d.photo2)p+='<img src="'+d.photo2+'">';
+      p+='</div>';
+    }
+    p+='</body></html>';
+    return p;
+  }
+
+  return{init:init,newForm:newForm,editForm:editForm,backToList:backToList,saveForm:saveForm,deleteForm:deleteForm,downloadFid:downloadFid,download:download,onTeacherSel:onTeacherSel,openTeacherSig:openTeacherSig,openSupervisorSig:openSupervisorSig,openDirectorSig:openDirectorSig,uploadPhoto:uploadPhoto};
 })();
 
 var ENTEROVIRUS=(function(){
@@ -29147,7 +29523,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261203140958--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261203185958--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
