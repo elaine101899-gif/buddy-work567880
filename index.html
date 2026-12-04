@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261203185958';
+  var BUILD='20261204100622';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27571,7 +27571,10 @@ var CHILDFEE=(function(){
        用 CHILDLEAVE 當下算出來的金額，不管之前存檔存過什麼都蓋掉——
        這筆已經「已繳」的帳單在收支總表那邊是另外讀 db.records 的歷史
        存檔值，不受這裡影響，所以不會動到已經結清的帳。 */
-    rec.refund=(refundTotals&&refundTotals[k.id]!==undefined)?refundTotals[k.id]:0;
+    /* 2026-12-04：少數個案（上一期不小心多退了，這期需要手動喬回正確
+       數字）需要手動覆蓋這個即時計算的結果——rec.refundOverride 有填
+       才會蓋過去，沒填的人完全不受影響，還是原本的即時計算。 */
+    rec.refund=(rec.refundOverride!==undefined&&rec.refundOverride!==null&&rec.refundOverride!=='')?(parseFloat(rec.refundOverride)||0):((refundTotals&&refundTotals[k.id]!==undefined)?refundTotals[k.id]:0);
     _applyFeeDefaults(rec,k.name,_endM);
     var total=_total(rec);
     var paid=rec.payMethod&&rec.payMethod!=='未繳';
@@ -28376,7 +28379,7 @@ var CHILDFEE=(function(){
         if(rec.extendFee===undefined&&extendTotals&&extendTotals[k.id]!==undefined)rec.extendFee=extendTotals[k.id];
         /* 2026-11-27：跟 _childCard 一樣，印出來的退費(請假)也改成每次
            都用 CHILDLEAVE 當下算出來的金額，不再沿用存檔鎖住的舊值。 */
-        rec.refund=(refundTotals&&refundTotals[k.id]!==undefined)?refundTotals[k.id]:0;
+        rec.refund=(rec.refundOverride!==undefined&&rec.refundOverride!==null&&rec.refundOverride!=='')?(parseFloat(rec.refundOverride)||0):((refundTotals&&refundTotals[k.id]!==undefined)?refundTotals[k.id]:0);
         _applyFeeDefaults(rec,k.name,_endM);
         billed.push({id:k.id,name:k.name,cls:cls,rec:rec,total:_total(rec)});
       });
@@ -29523,7 +29526,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261203185958--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261204100622--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
