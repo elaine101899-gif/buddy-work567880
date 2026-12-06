@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261206163335';
+  var BUILD='20261206164001';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14736,7 +14736,19 @@ var PAYROLL=(function(){
       +'.ssig{margin-top:10px;font-size:9.5pt;}'
       +'@media print{@page{size:A4 landscape;margin:7mm;}}';
   }
+  /* 2026-12-06：所有列印都靠 TEACHERLEAVE 的資料才算得出請假扣薪，剛
+     切換公司或剛開啟頁面就馬上按列印，雲端監聽可能還沒真的回來，印出
+     來的金額會整批漏算請假扣薪（邦比諾11月薪資表吳芸華等人就是這樣，
+     實際有請假，印出來卻完全沒扣到）。所有印出金額的功能都先檢查一次，
+     真的還沒同步完成就提醒使用者稍等，不要印出少算請假扣款的錯誤金額。 */
+  function _leaveReady(){
+    if(typeof TEACHERLEAVE==='undefined'||!TEACHERLEAVE.isLoaded)return true;
+    if(TEACHERLEAVE.isLoaded())return true;
+    alert('請假資料可能還沒同步完成，請稍等幾秒再按一次列印，避免印到漏算請假扣薪的錯誤金額');
+    return false;
+  }
   function printPerson(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people||!p.people[curName])return;
     var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(curName)+' 薪資表</title><style>'+_printCss()+'</style></head><body>';
     html+=_personSlipHtml(p,curName,p.people[curName]);
@@ -14744,6 +14756,7 @@ var PAYROLL=(function(){
     _doPrint(html);
   }
   function printAll(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people)return;
     var names=Object.keys(p.people).sort();
     if(!names.length){alert('這個月還沒有人，先新增人員。');return;}
@@ -14825,6 +14838,7 @@ var PAYROLL=(function(){
       +'@media print{@page{size:A4 portrait;margin:10mm;}}';
   }
   function printStub(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people||!p.people[curName])return;
     var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(curName)+' 薪資條</title><style>'+_stubCss()+'</style></head><body>';
     html+=_stubHtml(p,curName,p.people[curName]);
@@ -14832,6 +14846,7 @@ var PAYROLL=(function(){
     _doPrint(html);
   }
   function printAllStubs(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people)return;
     var names=Object.keys(p.people).sort();
     if(!names.length){alert('這個月還沒有人，先新增人員。');return;}
@@ -14907,6 +14922,7 @@ var PAYROLL=(function(){
      改成完全依賴 _comboCss 那邊已經做小的字級，不要在列印當下才用JS
      動態縮放，避免再印出多餘的空白頁。 */
   function printCombo(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people||!p.people[curName])return;
     var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(curName)+' 薪資條+薪資表</title><style>'+_comboCss()+'</style></head><body>';
     html+=_comboHtml(p,curName,p.people[curName]);
@@ -14914,6 +14930,7 @@ var PAYROLL=(function(){
     _doPrint(html);
   }
   function printAllCombo(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people)return;
     var names=Object.keys(p.people).sort();
     if(!names.length){alert('這個月還沒有人，先新增人員。');return;}
@@ -14951,6 +14968,7 @@ var PAYROLL=(function(){
       +'@media print{@page{size:194mm 267mm;margin:8mm;}}';
   }
   function printSummary(){
+    if(!_leaveReady())return;
     var p=db[curPid];if(!p||!p.people)return;
     /* 固定底薪那三位（林夷涓/袁海平/吳慶婉）不是班級老師，行政人員
        希望總表排版時固定放在最下面，跟其他依姓名排序的老師分開，
@@ -28714,16 +28732,29 @@ var TEACHERLEAVE=(function(){
     var fb=_fbInit();
     if(fb)fb.ref('xiaobuddyClean/teacherleave/parental/'+id).set(db.parental[id]||null);
   }
+  /* 2026-12-06：薪資總表（PAYROLL.printSummary）用到的請假扣薪金額，
+     是同步讀取 db.today 現有的內容，不會等這裡的雲端監聽真的回來——
+     如果使用者剛切換公司、剛開啟頁面就馬上按列印，這裡可能還是空殼，
+     印出來的總表會整批漏算請假扣薪（邦比諾11月薪資表吳芸華等人的
+     請假扣款完全沒出現，就是這樣發生的）。用這個旗標記錄「雲端的
+     真實資料到底有沒有回來過（而且是回來『這間公司』的資料，不是
+     切換公司前那間公司的舊資料）」，讓需要核對金額正確性的列印功能
+     可以先檢查一下，真的還沒同步完成就提醒使用者稍等，不要印出少算
+     請假扣款的錯誤金額。 */
+  var _loadedCompany=null;
+  function isLoaded(){return _loadedCompany===CURRENT_COMPANY;}
   function attachFb(){
     if(_fbAttachedCompany===CURRENT_COMPANY)return;
     var fb=_fbInit();
     if(!fb)return;
     if(_fbRef){try{_fbRef.off('value');}catch(e){}}
     _fbAttachedCompany=CURRENT_COMPANY;
+    _loadedCompany=null;
     _fbRef=fb.ref('xiaobuddyClean/teacherleave');
     _fbRef.on('value',function(snap){
       var v=snap.val();
       db={today:(v&&v.today)||{},parental:(v&&v.parental)||{}};
+      _loadedCompany=CURRENT_COMPANY;
       try{localStorage.setItem(_ckey('teacherleaveDB'),JSON.stringify(db));}catch(e){}
       render();
       /* 薪資頁面「當月請假天數」是現抓這裡的資料，但那邊是同步呼叫、
@@ -29459,7 +29490,7 @@ var TEACHERLEAVE=(function(){
        hasForm 標記那天有沒有找到對應的交接人（_resolveSub 查得到就算有）。 */
     kgRows:function(s,e){load();var rows=_compRows(s,e);rows.forEach(function(r){r.hasForm=!!_resolveSub(r.name,r.iso);});return rows;},
     kgDeductCheck:function(rocYear,rocMonth){load();return kgDeductCheck(rocYear,rocMonth);},
-    init:init,refresh:render,viewDate:viewDate,backToday:backToday,openEdit:openEdit,closeEdit:closeEdit,pickEditType:pickEditType,reviewFormCur:reviewFormCur,clearLeave:clearLeave,saveEdit:saveEdit,openParental:openParental,closeParental:closeParental,saveParental:saveParental,deleteParental:deleteParental,openReport:openReport,closeReport:closeReport,copyReport:copyReport,reviewForm:reviewForm,openCompletion:openCompletion,closeCompletion:closeCompletion,renderCompletion:renderCompletion,printCompletion:printCompletion,toggleCompFlag:toggleCompFlag,openSubReport:openSubReport,closeSubReport:closeSubReport,copySubReport:copySubReport,renderSubReport:renderSubReport,leaveDaysForMonth:leaveDaysForMonth,leaveHoursForMonth:leaveHoursForMonth,leaveDaysInRange:leaveDaysInRange,leaveHoursInRange:leaveHoursInRange,ensureLoaded:load};
+    init:init,refresh:render,viewDate:viewDate,backToday:backToday,openEdit:openEdit,closeEdit:closeEdit,pickEditType:pickEditType,reviewFormCur:reviewFormCur,clearLeave:clearLeave,saveEdit:saveEdit,openParental:openParental,closeParental:closeParental,saveParental:saveParental,deleteParental:deleteParental,openReport:openReport,closeReport:closeReport,copyReport:copyReport,reviewForm:reviewForm,openCompletion:openCompletion,closeCompletion:closeCompletion,renderCompletion:renderCompletion,printCompletion:printCompletion,toggleCompFlag:toggleCompFlag,openSubReport:openSubReport,closeSubReport:closeSubReport,copySubReport:copySubReport,renderSubReport:renderSubReport,leaveDaysForMonth:leaveDaysForMonth,leaveHoursForMonth:leaveHoursForMonth,leaveDaysInRange:leaveDaysInRange,leaveHoursInRange:leaveHoursInRange,ensureLoaded:load,isLoaded:isLoaded};
 })();
 
 /* ════ LOGINTEST：隱藏的登入試用頁（只能用網址 #logintest 進來）════
@@ -29536,7 +29567,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261206163335--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261206164001--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
