@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261206160753';
+  var BUILD='20261206163335';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14966,15 +14966,18 @@ var PAYROLL=(function(){
     h+='<h1>'+esc(_companyName())+'　'+esc(p.label||'')+'薪資表</h1>';
     h+='<table><thead><tr>';
     h+='<th>編號</th><th>姓名</th><th>底薪</th><th>職務</th><th>行政</th><th>福利</th><th>加班</th><th>總計</th>';
-    h+='<th>自付勞保</th><th>自付健保</th><th>眷屬加保</th>';
+    h+='<th>自付勞保</th><th>自付健保</th><th>眷屬加保</th><th>自提勞退6%</th>';
     leaveCols.forEach(function(t){h+='<th>'+esc(t)+'</th>';});
     h+='<th>遲到</th><th>薪資</th><th>薪轉</th><th>現金</th><th>備註</th>';
     h+='</tr></thead><tbody>';
     /* 總表最下面加一列加總，方便直接看這個月薪資總支出是多少（下一步
        要把這個數字帶進總帳用），逐欄累加，請假扣薪那幾個動態欄位也要
-       一起加總，不能漏掉。 */
+       一起加總，不能漏掉。
+       2026-12-06：自提勞退6%原本有算進薪轉金額裡扣掉，但這張總表完全
+       沒有列出這個欄位讓人核對，使用者反映「金額不對」其實是看不到
+       這筆扣款，不是算錯，補上欄位讓帳面看得出來。 */
     var sums={baseSalary:0,dutyAllow:0,adminAllow:0,welfareAllow:0,otTotal:0,totalAmt:0,
-      laborIns:0,healthIns:0,depIns:0,lateAutoAmt:0,transferAmt:0,transferCash:0,cashAmount:0};
+      laborIns:0,healthIns:0,depIns:0,selfPension:0,lateAutoAmt:0,transferAmt:0,transferCash:0,cashAmount:0};
     var leaveSums={};leaveCols.forEach(function(t){leaveSums[t]=0;});
     names.forEach(function(nm,i){
       var rec=p.people[nm];
@@ -14988,7 +14991,7 @@ var PAYROLL=(function(){
       sums.baseSalary+=rec.baseSalary||0;sums.dutyAllow+=rec.dutyAllow||0;sums.adminAllow+=rec.adminAllow||0;
       sums.welfareAllow+=rec.welfareAllow||0;sums.otTotal+=otTotal;
       sums.totalAmt+=c.totalAmt;sums.laborIns+=rec.laborIns||0;sums.healthIns+=rec.healthIns||0;
-      sums.depIns+=rec.depIns||0;sums.lateAutoAmt+=c.lateAutoAmt||0;sums.transferAmt+=c.transferAmt;
+      sums.depIns+=rec.depIns||0;sums.selfPension+=rec.selfPension||0;sums.lateAutoAmt+=c.lateAutoAmt||0;sums.transferAmt+=c.transferAmt;
       sums.transferCash+=Number(transferCash)||0;sums.cashAmount+=Number(cashAmount)||0;
       leaveCols.forEach(function(t){leaveSums[t]+=leaveByType[t]||0;});
       h+='<tr><td>'+(i+1)+'</td><td>'+esc(nm)+'</td>';
@@ -15001,6 +15004,7 @@ var PAYROLL=(function(){
       h+='<td>'+(rec.laborIns?Number(rec.laborIns).toLocaleString():'')+'</td>';
       h+='<td>'+(rec.healthIns?Number(rec.healthIns).toLocaleString():'')+'</td>';
       h+='<td>'+(rec.depIns?Number(rec.depIns).toLocaleString():'')+'</td>';
+      h+='<td>'+(rec.selfPension?Number(rec.selfPension).toLocaleString():'')+'</td>';
       leaveCols.forEach(function(t){h+='<td>'+(leaveByType[t]?leaveByType[t].toLocaleString():'')+'</td>';});
       h+='<td>'+(c.lateAutoAmt?c.lateAutoAmt.toLocaleString():'')+'</td>';
       h+='<td style="font-weight:800;">'+c.transferAmt.toLocaleString()+'</td>';
@@ -15012,7 +15016,7 @@ var PAYROLL=(function(){
     h+='<tr style="background:#f5eee0;font-weight:800;"><td></td><td>合計</td>';
     h+='<td>'+sums.baseSalary.toLocaleString()+'</td><td>'+sums.dutyAllow.toLocaleString()+'</td><td>'+sums.adminAllow.toLocaleString()+'</td><td>'+sums.welfareAllow.toLocaleString()+'</td>';
     h+='<td>'+sums.otTotal.toLocaleString()+'</td><td>'+sums.totalAmt.toLocaleString()+'</td>';
-    h+='<td>'+sums.laborIns.toLocaleString()+'</td><td>'+sums.healthIns.toLocaleString()+'</td><td>'+sums.depIns.toLocaleString()+'</td>';
+    h+='<td>'+sums.laborIns.toLocaleString()+'</td><td>'+sums.healthIns.toLocaleString()+'</td><td>'+sums.depIns.toLocaleString()+'</td><td>'+sums.selfPension.toLocaleString()+'</td>';
     leaveCols.forEach(function(t){h+='<td>'+leaveSums[t].toLocaleString()+'</td>';});
     h+='<td>'+sums.lateAutoAmt.toLocaleString()+'</td><td>'+sums.transferAmt.toLocaleString()+'</td><td>'+sums.transferCash.toLocaleString()+'</td><td>'+sums.cashAmount.toLocaleString()+'</td><td></td>';
     h+='</tr>';
@@ -29532,7 +29536,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261206160753--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261206163335--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
