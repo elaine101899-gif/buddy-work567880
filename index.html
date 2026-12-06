@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261204100622';
+  var BUILD='20261206160753';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -1798,7 +1798,13 @@ body.adm .sync-setup{display:block;}
 .df-sec{margin:0 12px 12px;padding:12px 14px;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
 .df-lbl{font-size:.72rem;color:var(--navy);font-weight:700;letter-spacing:.5px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;}
 .df-sel{width:100%;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:.88rem;font-family:'Noto Sans TC',sans-serif;outline:none;background:white;color:var(--navy);}
-.df-inp{width:100%;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:.88rem;font-family:'Noto Sans TC',sans-serif;outline:none;color:var(--navy);box-sizing:border-box;}
+/* 2026-12-04：date/select這類瀏覽器原生控制項，瀏覽器會給自己一個不能
+   再縮小的最小寬度，放在手機版的格狀排版（grid-template-columns:
+   repeat(auto-fill,minmax(...))）裡，這個最小寬度常常比格子本身還寬，
+   導致整個欄位（連同外層那格）被撐大、超出白色卡片的邊界，在好幾個
+   不同表單都看得到同樣的狀況。加上 min-width:0 讓它改成乖乖照格子的
+   寬度縮小，不要再用瀏覽器自己那個「內容最小寬度」去頂開版面。 */
+.df-inp{width:100%;min-width:0;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:.88rem;font-family:'Noto Sans TC',sans-serif;outline:none;color:var(--navy);box-sizing:border-box;}
 .df-ta{width:100%;height:90px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:.84rem;font-family:'Noto Sans TC',sans-serif;outline:none;resize:vertical;color:#333;box-sizing:border-box;}
 .df-add-btn{background:transparent;border:1.5px dashed var(--teal);color:var(--teal);border-radius:6px;padding:3px 10px;font-size:.7rem;font-weight:700;cursor:pointer;font-family:'Noto Sans TC',sans-serif;white-space:nowrap;}
 .df-step{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
@@ -29526,7 +29532,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261204100622--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261206160753--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
