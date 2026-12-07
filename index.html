@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261206164001';
+  var BUILD='20261207142735';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14743,6 +14743,15 @@ var PAYROLL=(function(){
      真的還沒同步完成就提醒使用者稍等，不要印出少算請假扣款的錯誤金額。 */
   function _leaveReady(){
     if(typeof TEACHERLEAVE==='undefined'||!TEACHERLEAVE.isLoaded)return true;
+    /* 2026-12-07：TEACHERLEAVE 只有使用者自己去過「每日回報」那個頁面
+       才會開始跟雲端要資料（見 GO() 裡 id==='teacherleave' 才呼叫
+       TEACHERLEAVE.init()）——如果直接進薪資頁面、整個session都沒點過
+       每日回報，TEACHERLEAVE 永遠不會自己開始同步，isLoaded() 就會
+       永遠是false，這個警告會每次列印都跳、怎麼等都沒用（使用者反映
+       「一直出現很煩」）。改成這裡主動呼叫 ensureLoaded() 把同步程序
+       叫醒，不要只是被動檢查——第一次按列印如果真的還沒同步完，一樣
+       會先跳警告，但這次有真的開始去抓資料，等幾秒後再按一次就會成功。 */
+    if(TEACHERLEAVE.ensureLoaded)try{TEACHERLEAVE.ensureLoaded();}catch(e){}
     if(TEACHERLEAVE.isLoaded())return true;
     alert('請假資料可能還沒同步完成，請稍等幾秒再按一次列印，避免印到漏算請假扣薪的錯誤金額');
     return false;
@@ -29567,7 +29576,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261206164001--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261207142735--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
