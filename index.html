@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261208155949';
+  var BUILD='20261209115953';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27853,19 +27853,35 @@ var CHILDFEE=(function(){
     if(!billedList.length){
       h+='<div style="color:#aaa;text-align:center;padding:24px 0;margin-bottom:18px;">這一期還沒有人繳費</div>';
     } else {
-      h+='<div style="overflow-x:auto;margin-bottom:18px;"><table style="width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06);font-size:.82rem;">';
-      h+='<thead><tr style="background:#f0c97a;color:#4a3300;"><th style="padding:8px 10px;text-align:left;">繳費日期</th><th style="padding:8px 10px;text-align:left;">姓名</th><th style="padding:8px 10px;text-align:left;">明細</th><th style="padding:8px 10px;text-align:right;">金額</th><th style="padding:8px 10px;text-align:right;">累計總和</th></tr></thead><tbody>';
+      h+='<div style="overflow-x:auto;margin-bottom:18px;"><table style="width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06);font-size:.72rem;">';
+      h+='<thead><tr style="background:#f0c97a;color:#4a3300;"><th style="padding:8px 6px;text-align:center;">序號</th><th style="padding:8px 10px;text-align:left;">繳費日期</th><th style="padding:8px 10px;text-align:left;">姓名</th>';
+      FIELDS.forEach(function(f){h+='<th style="padding:8px 6px;text-align:right;white-space:nowrap;">'+f.label+'</th>';});
+      h+='<th style="padding:8px 10px;text-align:right;">金額</th><th style="padding:8px 10px;text-align:right;">累計總和</th></tr></thead><tbody>';
       var running=0;
+      var colSums={};FIELDS.forEach(function(f){colSums[f.k]=0;});
       billedList.forEach(function(row,i){
         running+=row.total;
         h+='<tr style="'+(i%2?'background:#fafafa;':'')+'border-bottom:1px solid #eee;">';
+        h+='<td style="padding:8px 6px;text-align:center;color:#aaa;">'+(i+1)+'</td>';
         h+='<td style="padding:8px 10px;white-space:nowrap;color:'+(row.rec.payDate?'#333':'#bbb')+';">'+(row.rec.payDate||'未填日期')+'</td>';
         h+='<td style="padding:8px 10px;font-weight:700;color:#2d3057;white-space:nowrap;">'+row.name+'</td>';
-        h+='<td style="padding:8px 10px;color:#666;">'+_itemize(row.rec)+'</td>';
+        FIELDS.forEach(function(f){
+          var v=parseFloat(row.rec[f.k])||0;
+          colSums[f.k]+=v;
+          h+='<td style="padding:8px 6px;text-align:right;white-space:nowrap;color:'+(FIELDS_SUBTRACT[f.k]&&v?'#c0392b':'#666')+';">'+(v?((FIELDS_SUBTRACT[f.k]?'-':'')+v):'')+'</td>';
+        });
         h+='<td style="padding:8px 10px;text-align:right;font-weight:700;color:#2a6a3f;white-space:nowrap;">'+row.total+'</td>';
         h+='<td style="padding:8px 10px;text-align:right;color:#999;white-space:nowrap;">'+running+'</td>';
         h+='</tr>';
       });
+      h+='<tr style="background:#f6f1e4;font-weight:800;border-top:1.5px solid #ddd;">';
+      h+='<td style="padding:8px 6px;" colspan="3">總計（'+billedList.length+' 筆）</td>';
+      FIELDS.forEach(function(f){
+        var s=colSums[f.k];
+        h+='<td style="padding:8px 6px;text-align:right;white-space:nowrap;color:'+(FIELDS_SUBTRACT[f.k]&&s?'#c0392b':'#2d3057')+';">'+(s?((FIELDS_SUBTRACT[f.k]?'-':'')+s):'')+'</td>';
+      });
+      h+='<td style="padding:8px 10px;text-align:right;color:#2a6a3f;">'+income+'</td><td></td>';
+      h+='</tr>';
       h+='</tbody></table></div>';
     }
 
@@ -28020,12 +28036,27 @@ var CHILDFEE=(function(){
     if(!billedList.length){
       html+='<table><tbody><tr><td style="text-align:center;color:#888;">這一期還沒有人繳費</td></tr></tbody></table>';
     } else {
-      html+='<table><thead><tr><th>繳費日期</th><th>姓名</th><th>付款方式</th><th>明細</th><th class="num">金額</th><th class="num">累計總和</th></tr></thead><tbody>';
+      html+='<table style="font-size:7pt;"><thead><tr><th>序號</th><th>繳費日期</th><th>姓名</th><th>付款方式</th>';
+      FIELDS.forEach(function(f){html+='<th>'+f.label+'</th>';});
+      html+='<th class="num">金額</th><th class="num">累計總和</th></tr></thead><tbody>';
       var running=0;
-      billedList.forEach(function(row){
+      var colSums={};FIELDS.forEach(function(f){colSums[f.k]=0;});
+      billedList.forEach(function(row,i){
         running+=row.total;
-        html+='<tr><td>'+(row.rec.payDate||'未填日期')+'</td><td>'+row.name+'</td><td>'+(row.rec.payMethod||'（未選）')+'</td><td style="font-size:8.5pt;">'+_itemize(row.rec)+'</td><td class="num">'+row.total+'</td><td class="num">'+running+'</td></tr>';
+        html+='<tr><td>'+(i+1)+'</td><td>'+(row.rec.payDate||'未填日期')+'</td><td>'+row.name+'</td><td>'+(row.rec.payMethod||'（未選）')+'</td>';
+        FIELDS.forEach(function(f){
+          var v=parseFloat(row.rec[f.k])||0;
+          colSums[f.k]+=v;
+          html+='<td class="num">'+(v?((FIELDS_SUBTRACT[f.k]?'-':'')+v):'')+'</td>';
+        });
+        html+='<td class="num">'+row.total+'</td><td class="num">'+running+'</td></tr>';
       });
+      html+='<tr class="tot-row"><td colspan="4">總計（'+billedList.length+' 筆）</td>';
+      FIELDS.forEach(function(f){
+        var s=colSums[f.k];
+        html+='<td class="num">'+(s?((FIELDS_SUBTRACT[f.k]?'-':'')+s):'')+'</td>';
+      });
+      html+='<td class="num">'+income+'</td><td></td></tr>';
       html+='</tbody></table>';
     }
     html+='</div>';
@@ -29622,7 +29653,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261208155949--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261209115953--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
