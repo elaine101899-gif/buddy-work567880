@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210152829';
+  var BUILD='20261210155031';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27331,6 +27331,40 @@ var CHILDFEE=(function(){
         groups.unassigned.push({id:c.id,name:c.name,teacherName:'未分班'});
       });
     }
+    /* 2026-12-10：使用者直接在某一期的月費單上，親手幫一個入園日還沒到
+       的新生填了月費／訂金等資料（例如先收訂金、或提前收下個月的月費），
+       但這個孩子因為 enrollDate 還沒到，會被上面 billable 的篩選擋掉，
+       導致「資料明明存進去了，名單卻看不到他、也印不出帳單」——這跟
+       之前「12月入托的小孩不該出現在11月名單」是兩回事：那次是系統
+       自動把還沒入園的小孩算進名單，这次是使用者自己手動在這一期填了
+       真實資料，兩種情況不能用同一條規則處理。改成：只要這一期
+       （db.records[pk]）裡有這個孩子的帳單資料，就算 enrollDate 還沒到
+       也要讓他出現在名單裡——用 ROSTER.rosterAll()（不套用任何日期／
+       離園篩選）去找他實際掛在哪個班級/老師底下，找不到（例如還留在
+       未分班）就歸進「未分班」。 */
+    if(endRoc){
+      var _pk=periodKey(endRoc,endMo);
+      var _recs=db.records[_pk]||{};
+      var _missing=Object.keys(_recs).filter(function(cid){return !seenId[cid]&&_recs[cid]&&_recs[cid].name;});
+      if(_missing.length&&typeof ROSTER!=='undefined'&&ROSTER.rosterAll){
+        var _full=ROSTER.rosterAll(autoYr)||{teachers:[],children:{}};
+        var _fTeachers=_full.teachers||[],_fChildren=_full.children||{};
+        var _clsOfT={},_nameOfT={};
+        _fTeachers.forEach(function(t){_clsOfT[t.id]=t.cls;_nameOfT[t.id]=t.name;});
+        _missing.forEach(function(cid){
+          var foundCls=null,teacherName='';
+          Object.keys(_fChildren).forEach(function(tid){
+            if(foundCls)return;
+            (_fChildren[tid]||[]).forEach(function(c){
+              if(c.id===cid){foundCls=_clsOfT[tid];teacherName=_nameOfT[tid]||'';}
+            });
+          });
+          var cls=(foundCls&&groups[foundCls])?foundCls:'unassigned';
+          seenId[cid]=true;
+          groups[cls].push({id:cid,name:_recs[cid].name,teacherName:teacherName||(cls==='unassigned'?'未分班':'')});
+        });
+      }
+    }
     return groups;
   }
   function _defaultEnd(){
@@ -29658,7 +29692,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210152829--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210155031--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
