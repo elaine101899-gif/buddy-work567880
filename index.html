@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210155031';
+  var BUILD='20261210163923';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27249,12 +27249,19 @@ var CHILDFEE=(function(){
      月費不同的5位小孩(跟延托/請假退費是同一批人)用15800，其他小孩用16415。
      只在欄位還沒填過(undefined)的時候才帶入，存檔過的數字不會被蓋掉。 */
   var SPECIAL_MONTHFEE_NAMES=['王品承','韓宇棠','蕭聖龍','黃晨維','呂婕瑄'];
+  /* 2026-12-10：像先收訂金、還沒正式入托的新生，這一期根本不該有月費/
+     餐費——但使用者把輸入框清空（setField 清成 undefined）之後，這個
+     函式下次又會把清空的那個欄位當成「還沒填過」重新帶回預設值，變成
+     「怎麼清都清不掉」。改成清空時順便在 rec._noDefaultFee 記一筆
+     「這個科目使用者明確清空過，不要再自動帶」，這裡每個科目套用預設
+     值前都先檢查這個記號。 */
   function _applyFeeDefaults(rec,name,endM){
-    if(rec.monthFee===undefined)rec.monthFee=SPECIAL_MONTHFEE_NAMES.indexOf(name)>=0?15800:16415;
-    if(rec.mealFee===undefined)rec.mealFee=2000;
+    var nd=rec._noDefaultFee||{};
+    if(rec.monthFee===undefined&&!nd.monthFee)rec.monthFee=SPECIAL_MONTHFEE_NAMES.indexOf(name)>=0?15800:16415;
+    if(rec.mealFee===undefined&&!nd.mealFee)rec.mealFee=2000;
     if(endM===7||endM===1){
-      if(rec.regFee===undefined)rec.regFee=18000;
-      if(rec.insurance===undefined)rec.insurance=848;
+      if(rec.regFee===undefined&&!nd.regFee)rec.regFee=18000;
+      if(rec.insurance===undefined&&!nd.insurance)rec.insurance=848;
     }
   }
 
@@ -27835,7 +27842,17 @@ var CHILDFEE=(function(){
        都不會跑到，畫面看起來像「清空/取消完全沒反應」，其實是雲端
        同步那行就炸掉了。晚餐訂閱名單「再按一次取消」就是踩到這個洞
        才發現的——這裡修掉，所有欄位清空（不只晚餐）都受益。 */
-    else if(val===''){delete rec[field];}
+    else if(val===''){
+      delete rec[field];
+      /* 2026-12-10：月費/餐費/註冊費/保險這四個有「自動帶預設值」的科目，
+         使用者清空就是真的要清空（例如先收訂金、還沒正式入托的新生不該
+         有月費），記一筆 _noDefaultFee，_applyFeeDefaults 之後才不會
+         每次又把清掉的欄位帶回預設值。 */
+      if(field==='monthFee'||field==='mealFee'||field==='regFee'||field==='insurance'){
+        if(!rec._noDefaultFee)rec._noDefaultFee={};
+        rec._noDefaultFee[field]=true;
+      }
+    }
     else rec[field]=parseFloat(val);
     if(found)rec.name=found;
     save();pushRec(pk,cid);
@@ -29692,7 +29709,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210155031--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210163923--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
