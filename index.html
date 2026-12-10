@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210163923';
+  var BUILD='20261210171022';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27358,6 +27358,10 @@ var CHILDFEE=(function(){
         var _fTeachers=_full.teachers||[],_fChildren=_full.children||{};
         var _clsOfT={},_nameOfT={};
         _fTeachers.forEach(function(t){_clsOfT[t.id]=t.cls;_nameOfT[t.id]=t.name;});
+        var _unassignedIds={};
+        if(ROSTER.getUnassignedChildren){
+          ROSTER.getUnassignedChildren(autoYr).forEach(function(c){if(c&&c.id)_unassignedIds[c.id]=true;});
+        }
         _missing.forEach(function(cid){
           var foundCls=null,teacherName='';
           Object.keys(_fChildren).forEach(function(tid){
@@ -27366,9 +27370,19 @@ var CHILDFEE=(function(){
               if(c.id===cid){foundCls=_clsOfT[tid];teacherName=_nameOfT[tid]||'';}
             });
           });
-          var cls=(foundCls&&groups[foundCls])?foundCls:'unassigned';
-          seenId[cid]=true;
-          groups[cls].push({id:cid,name:_recs[cid].name,teacherName:teacherName||(cls==='unassigned'?'未分班':'')});
+          /* 2026-12-10：找不到（連 rosterAll 不篩任何日期的「全部名單」都
+             找不到、也不在未分班名單裡）代表這個孩子其實已經被正式刪除
+             （removedChildren），只是這一期月費單還留著舊帳單資料——
+             這種情況不該把他復活成假的「未分班」小孩，直接跳過，維持
+             被刪除的狀態。只有真的能在名冊裡找到（班級或未分班）的孩子
+             才補進名單。 */
+          if(foundCls&&groups[foundCls]){
+            seenId[cid]=true;
+            groups[foundCls].push({id:cid,name:_recs[cid].name,teacherName:teacherName});
+          } else if(_unassignedIds[cid]){
+            seenId[cid]=true;
+            groups.unassigned.push({id:cid,name:_recs[cid].name,teacherName:'未分班'});
+          }
         });
       }
     }
@@ -29709,7 +29723,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210163923--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210171022--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
