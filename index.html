@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210114656';
+  var BUILD='20261210133452';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -24295,11 +24295,20 @@ var CHECKOUT=(function(){
        帶進來、不分原因，所以全部加在一起當作這裡的 refund，不用在結帳
        另外多開一行——漏加任何一個退費科目，結帳的收入總計就會比月費單
        實際淨收入多算，跟之前「請款」漏列進 LEDGER_CATS_A 是同一種「加了
-       新科目忘記接進既有加總」的錯誤，這裡要小心避免重演。 */
+       新科目忘記接進既有加總」的錯誤，這裡要小心避免重演。
+       2026-12-10：otherRefund（退費(其他)）後來常被拿來修正「打帳單金額
+       時不小心key錯、跟家長實際匯款金額對不起來」這種狀況（例如吳宇祈
+       月費單故意寫成跟匯款一樣的17646、再用這個欄位扣回正確的17610），
+       這種情況的現金差額使用者是直接當面退給家長、自己另外記一筆現金
+       支出，不是從托育中心的收入裡真的再扣一次——如果這裡還把
+       otherRefund 算進「退費」，等於同一筆錢被扣兩次（一次在這裡、一次
+       在使用者自己手動記的現金支出）。改成只有 refund（請假退費）、
+       regFeeRefund（註冊費退費，屬於正式退費科目）這兩種才算進結帳的
+       「退費」，otherRefund 不再自動帶進來。 */
     var regFee=parseFloat(cf.regFee)||0,monthFee=(parseFloat(cf.monthFee)||0)+(parseFloat(cf.mealFee)||0),
       agencyFee=parseFloat(cf.agencyFee)||0,extendFee=parseFloat(cf.extendFee)||0,
       insurance=parseFloat(cf.insurance)||0,dinnerFee=parseFloat(cf.dinnerFee)||0,
-      refund=(parseFloat(cf.refund)||0)+(parseFloat(cf.otherRefund)||0)+(parseFloat(cf.regFeeRefund)||0);
+      refund=(parseFloat(cf.refund)||0)+(parseFloat(cf.regFeeRefund)||0);
     var incomeAuto=regFee+monthFee+agencyFee+extendFee+insurance+dinnerFee-refund;
     var subsidyAmt=parseFloat(p.subsidyAmt)||0,interestAmt=parseFloat(p.interestAmt)||0;
     /* 2026-11-11：使用者要求收入這邊也能像支出一樣「新增項目」（例如政府
@@ -29639,7 +29648,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210114656--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210133452--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
