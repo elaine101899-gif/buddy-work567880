@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210171022';
+  var BUILD='20261210225535';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27845,8 +27845,25 @@ var CHILDFEE=(function(){
     if(rec.extendFee===undefined&&field!=='extendFee'){
       try{if(typeof EXTENDCARE!=='undefined'){var _etfPrior=_priorPeriod(_endY,_endM);var et=EXTENDCARE.feeTotalsForPeriod(_etfPrior.roc,_etfPrior.mo);if(et&&et[cid]!==undefined)rec.extendFee=et[cid];}}catch(e){}
     }
-    /* 2026-11-27：退費(請假)不再鎖住存檔，每次顯示都重新即時算（見
-       _childCard），這裡就不用再把試算金額寫進這筆帳單存檔了。 */
+    /* 2026-11-27 當時改成退費(請假)不鎖住存檔、每次顯示都重新即時算，
+       立意是不讓畫面上看到的數字卡在舊值——這點_childCard依然維持。
+       但副作用是：這個欄位本身從此再也沒有任何地方把算出來的金額真的
+       寫進這筆帳單存檔，導致「收支報表」「結帳」這些讀 db.records 存檔
+       值的地方永遠看到 0（2026-12-10 發現：邦比諾吳侑翰、陳羿鈞畫面上
+       都看得到536、1139，收支報表卻是0）。改成跟延托費一樣的做法——
+       第一次有人碰這筆帳單（存任何一個欄位）時，把當下即時算出來的
+       退費金額鎖進存檔，之後報表才讀得到；畫面顯示完全不受影響，
+       還是每次都用 CHILDLEAVE 當下資料重新算、不會卡住。 */
+    if(rec.refund===undefined&&field!=='refund'){
+      try{
+        if(typeof CHILDLEAVE!=='undefined'){
+          CHILDLEAVE.ensureLoaded();
+          var _sfPrior=_priorPeriod(_endY,_endM);
+          var _rt=CHILDLEAVE.refundTotalsForPeriod(_sfPrior.roc,_sfPrior.mo);
+          rec.refund=(rec.refundOverride!==undefined&&rec.refundOverride!==null&&rec.refundOverride!=='')?(parseFloat(rec.refundOverride)||0):((_rt&&_rt[cid]!==undefined)?_rt[cid]:0);
+        }
+      }catch(e){}
+    }
     if(found)_applyFeeDefaults(rec,found,_endM);
     if(field==='payMethod'||field==='payDate'||field==='last5'||field==='receiptNo'||field==='note'||field==='dinnerMealType')rec[field]=val;
     /* 2026-11-25：清空欄位（val===''）要用 delete 整個拿掉這個 key，
@@ -29723,7 +29740,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210171022--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210225535--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
