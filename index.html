@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210134716';
+  var BUILD='20261210152829';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -23711,7 +23711,11 @@ function _updateLedgerTitles(){
    憑空多算了一筆——使用者反映「請款有用，但左邊支出沒出現」，補列進
    來讓這筆看得到，sumA 才會跟 totalExpense 兜起來。 */
 var LEDGER_CATS_A=['餐費','設備','行政','雜項','清潔','水電','廚房用品','教具材料','工程','請款'];
-var LEDGER_CATS_B=['薪資支出','員工福利','退費','房租','薪資'];
+/* 2026-12-10：新增「入A帳」「入B帳」——零用金的錢轉存進A帳/B帳銀行
+   帳戶，性質跟薪資/房租這些一樣是「有記錄但不算進日常總支出」，歸進
+   LEDGER_CATS_B，會跟著自動出現在右邊總結算表格裡、也自動被
+   totalExpense 的排除邏輯跳過，不用額外改計算邏輯。 */
+var LEDGER_CATS_B=['薪資支出','員工福利','退費','房租','薪資','入A帳','入B帳'];
 /* 2026-11-11：「撥補零用金」是使用者自己掏錢補進公司零用金的款項
    （只是為了讓零用金餘額跟實際現金對得起來，登記用），不是真的公司
    支出，所以也要排除在總支出外——但跟 LEDGER_CATS_B 那五項不一樣：
@@ -23727,7 +23731,7 @@ var LEDGER_CATS_HIDDEN=['撥補零用金'];
    連帶影響到會計那邊公司零用金本來的科目清單。「薪資」比照「薪資支出」
    歸進 LEDGER_CATS_B（不計入總支出）；「月費收入」是收入類標籤，總支出
    本來就只看支出欄位，不受影響。 */
-var LEDGER_MANUAL_CATS=PETTYCASH_CATS.concat(['薪資','月費收入','撥補零用金']);
+var LEDGER_MANUAL_CATS=PETTYCASH_CATS.concat(['薪資','月費收入','撥補零用金','入A帳','入B帳']);
 var LEDGER=(function(){
   var pcPeriods={},periods={};
   var curPid=null;
@@ -29654,7 +29658,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210134716--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210152829--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
