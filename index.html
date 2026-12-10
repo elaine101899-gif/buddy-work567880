@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261210133452';
+  var BUILD='20261210134716';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -24308,8 +24308,12 @@ var CHECKOUT=(function(){
     var regFee=parseFloat(cf.regFee)||0,monthFee=(parseFloat(cf.monthFee)||0)+(parseFloat(cf.mealFee)||0),
       agencyFee=parseFloat(cf.agencyFee)||0,extendFee=parseFloat(cf.extendFee)||0,
       insurance=parseFloat(cf.insurance)||0,dinnerFee=parseFloat(cf.dinnerFee)||0,
+      /* 2026-12-10：takeback（補回來的錢）是月費單上「之前退費算錯多退
+         給家長，這期跟家長收回來」的科目，方向是加收，之前漏接進這裡的
+         incomeAuto，等於這筆錢月費單裡算過一次、結帳卻完全沒算到。 */
+      takeback=parseFloat(cf.takeback)||0,
       refund=(parseFloat(cf.refund)||0)+(parseFloat(cf.regFeeRefund)||0);
-    var incomeAuto=regFee+monthFee+agencyFee+extendFee+insurance+dinnerFee-refund;
+    var incomeAuto=regFee+monthFee+agencyFee+extendFee+insurance+dinnerFee+takeback-refund;
     var subsidyAmt=parseFloat(p.subsidyAmt)||0,interestAmt=parseFloat(p.interestAmt)||0;
     /* 2026-11-11：使用者要求收入這邊也能像支出一樣「新增項目」（例如政府
        臨時補助、捐款這類不固定、每期不一定有的收入），存在 p.incomeEntries
@@ -24348,7 +24352,7 @@ var CHECKOUT=(function(){
     var assetTotal=aAccount+bAccount+cAccount;
     var prevTotal=parseFloat(p.prevTotal)||0;
     var grandTotal=prevTotal+netThis;
-    return{regFee:regFee,monthFee:monthFee,agencyFee:agencyFee,extendFee:extendFee,insurance:insurance,refund:refund,
+    return{regFee:regFee,monthFee:monthFee,agencyFee:agencyFee,extendFee:extendFee,insurance:insurance,dinnerFee:dinnerFee,takeback:takeback,refund:refund,
       incomeAuto:incomeAuto,subsidyAmt:subsidyAmt,interestAmt:interestAmt,totalIncome:totalIncome,
       extraIncome:extraIncome,
       pettycashExpense:pettycashExpense,byCat:byCat,manualExpense:manualExpense,totalExpense:totalExpense,
@@ -24567,7 +24571,7 @@ var CHECKOUT=(function(){
     h+='</div>';
     /* 收入 */
     h+='<div class="df-sec"><div class="chk-sec-title"><span class="chk-sec-sq in"></span>收入<button class="ldg-addrow-btn" style="margin-left:auto;" onclick="CHECKOUT.addIncomeRow()">&#xFF0B; 新增收入項目</button></div>';
-    [['註冊費',c.regFee],['月費',c.monthFee],['代辦費',c.agencyFee],['延托費',c.extendFee],['保險費',c.insurance]].forEach(function(row){
+    [['註冊費',c.regFee],['月費',c.monthFee],['代辦費',c.agencyFee],['延托費',c.extendFee],['保險費',c.insurance],['晚餐費',c.dinnerFee],['補回來的錢',c.takeback]].forEach(function(row){
       h+='<div class="chk-row"><div class="chk-row-name">'+row[0]+'</div><div class="chk-row-amt">'+row[1].toLocaleString()+'</div><span class="chk-row-note">月費單自動帶入</span></div>';
     });
     h+='<div class="chk-row"><div class="chk-row-name">退費</div><div class="chk-row-amt">-'+c.refund.toLocaleString()+'</div><span class="chk-row-note">月費單自動帶入</span></div>';
@@ -24709,8 +24713,10 @@ function _checkoutPrintHTML(p,c){
   niRows.push('<td>代辦費</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.agencyFee.toLocaleString()+'</td><td></td>');
   niRows.push('<td>延托費</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.extendFee.toLocaleString()+'</td><td></td>');
   niRows.push('<td>保險費</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.insurance.toLocaleString()+'</td><td></td>');
+  niRows.push('<td>晚餐費</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.dinnerFee.toLocaleString()+'</td><td></td>');
+  niRows.push('<td>補回來的錢</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.takeback.toLocaleString()+'</td><td></td>');
   niRows.push('<td>退費</td><td style="color:#aaa;">月費單自動帶入</td><td></td><td class="num">'+c.refund.toLocaleString()+'</td>');
-  var coreSum=c.regFee+c.monthFee+c.agencyFee+c.extendFee+c.insurance-c.refund;
+  var coreSum=c.regFee+c.monthFee+c.agencyFee+c.extendFee+c.insurance+c.dinnerFee+c.takeback-c.refund;
   coreEntries.forEach(function(r){
     var amt=parseFloat(r.amount)||0;coreSum+=amt;
     niRows.push('<td>'+(r.cat||'')+'</td><td>'+(r.note||'')+'</td><td class="num">'+amt.toLocaleString()+'</td><td></td>');
@@ -29648,7 +29654,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210133452--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261210134716--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
