@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261211100836';
+  var BUILD='20261212231729';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -7036,7 +7036,7 @@ var ADM = (function() {
     }
 
     /* Remove admin UI */
-    var rm = cl.querySelectorAll('#aFab,#pinOv,#aBar,.add-mat,.asr-del-btn,.asr-edit-btn');
+    var rm = cl.querySelectorAll('#aFab,#pinOv,#aBar,.add-mat,.asr-del-btn,.asr-edit-btn,.swap-day-btn,.swap-day-panel');
     var i;
     for (i = 0; i < rm.length; i++) { rm[i].parentNode.removeChild(rm[i]); }
     var ce = cl.querySelectorAll('[contenteditable]');
@@ -10945,12 +10945,23 @@ var DIARY=(function(){
     };
   }
 
+  /* 2026-12-12：使用者反映「寫完日誌按下載會直接跳回首頁」，但完全沒有
+     任何錯誤訊息可以追——加一層 try/catch，真的出錯的話跳出警告視窗
+     顯示錯誤內容，下次再發生才找得到真正原因，而不是靜默失敗。 */
   function downloadEntry(){
     if(!dCtx)return;
-    saveForm();
-    _showDiarySigPicker(function(sigName,sigURL){
-      _doDownloadEntry(sigName,sigURL);
-    });
+    try{
+      saveForm();
+      _showDiarySigPicker(function(sigName,sigURL){
+        try{
+          _doDownloadEntry(sigName,sigURL);
+        }catch(e2){
+          alert('下載日誌時發生錯誤，請把這段訊息截圖給開發人員：\n'+(e2&&e2.message?e2.message:e2));
+        }
+      });
+    }catch(e){
+      alert('下載日誌時發生錯誤，請把這段訊息截圖給開發人員：\n'+(e&&e.message?e.message:e));
+    }
   }
 
   /* 直接列印（與下載共用同一份 A4 單頁版面） */
@@ -29861,7 +29872,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261211100836--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261212231729--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
