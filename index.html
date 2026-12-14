@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261212231729';
+  var BUILD='20261214155616';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -24448,7 +24448,15 @@ var CHECKOUT=(function(){
          狀況，一起補上。 */
       takeback=parseFloat(cf.takeback)||0,deposit=parseFloat(cf.deposit)||0,
       refund=(parseFloat(cf.refund)||0)+(parseFloat(cf.regFeeRefund)||0);
-    var incomeAuto=regFee+monthFee+agencyFee+extendFee+insurance+dinnerFee+takeback+deposit-refund;
+    /* 2026-12-14：退托退費（小孩離園時退的錢，記在月費單自己獨立的
+       withdrawals 清單，不是哪個 FIELDS 科目）之前結帳完全沒接——
+       月費單自己的報表有把這筆從淨收入扣掉，結帳卻看不到也沒扣，
+       跟月費單對不起來。這裡一併接進來，並把明細原封不動帶出去，
+       讓結帳頁能列出退托退費的名字/日期/金額，不是只看到一個總額。 */
+    var wds=(p.childfeePk&&typeof CHILDFEE!=='undefined'&&CHILDFEE.withdrawalsForPeriod)?(CHILDFEE.withdrawalsForPeriod(p.childfeePk)||[]):[];
+    var wdTotal=0;
+    wds.forEach(function(w){wdTotal+=parseFloat(w.amount)||0;});
+    var incomeAuto=regFee+monthFee+agencyFee+extendFee+insurance+dinnerFee+takeback+deposit-refund-wdTotal;
     var subsidyAmt=parseFloat(p.subsidyAmt)||0,interestAmt=parseFloat(p.interestAmt)||0;
     /* 2026-11-11：使用者要求收入這邊也能像支出一樣「新增項目」（例如政府
        臨時補助、捐款這類不固定、每期不一定有的收入），存在 p.incomeEntries
@@ -24487,7 +24495,7 @@ var CHECKOUT=(function(){
     var assetTotal=aAccount+bAccount+cAccount;
     var prevTotal=parseFloat(p.prevTotal)||0;
     var grandTotal=prevTotal+netThis;
-    return{regFee:regFee,monthFee:monthFee,agencyFee:agencyFee,extendFee:extendFee,insurance:insurance,dinnerFee:dinnerFee,takeback:takeback,deposit:deposit,refund:refund,
+    return{regFee:regFee,monthFee:monthFee,agencyFee:agencyFee,extendFee:extendFee,insurance:insurance,dinnerFee:dinnerFee,takeback:takeback,deposit:deposit,refund:refund,wds:wds,wdTotal:wdTotal,
       incomeAuto:incomeAuto,subsidyAmt:subsidyAmt,interestAmt:interestAmt,totalIncome:totalIncome,
       extraIncome:extraIncome,
       pettycashExpense:pettycashExpense,byCat:byCat,manualExpense:manualExpense,totalExpense:totalExpense,
@@ -24710,6 +24718,16 @@ var CHECKOUT=(function(){
       h+='<div class="chk-row"><div class="chk-row-name">'+row[0]+'</div><div class="chk-row-amt">'+row[1].toLocaleString()+'</div><span class="chk-row-note">月費單自動帶入</span></div>';
     });
     h+='<div class="chk-row"><div class="chk-row-name">退費</div><div class="chk-row-amt">-'+c.refund.toLocaleString()+'</div><span class="chk-row-note">月費單自動帶入</span></div>';
+    /* 2026-12-14：退托退費（小孩離園退費）跟一般的「退費」科目分開獨立
+       列一行，且要看得到明細（誰、哪天離園、退多少），不是只看一個
+       總額——月費單自己的退托退費明細就是這樣呈現的，結帳這邊比照
+       辦理，才對得起來。沒有任何一筆的話就不多印這個區塊。 */
+    if(c.wds&&c.wds.length){
+      h+='<div class="chk-row"><div class="chk-row-name">退托退費</div><div class="chk-row-amt">-'+c.wdTotal.toLocaleString()+'</div><span class="chk-row-note">月費單自動帶入</span></div>';
+      h+='<div style="padding:4px 0 8px 14px;font-size:.74rem;color:#999;">';
+      h+=c.wds.map(function(w){return (w.name||'')+'　'+(w.date||'')+'　-'+(parseFloat(w.amount)||0).toLocaleString()+'元'+(w.note?'（'+w.note+'）':'');}).join('<br>');
+      h+='</div>';
+    }
     /* 2026-11-16：使用者要求自己新增的收入項目（例如補登上個月的退費）
        要跟自動帶入的「退費」排在一起、顯示在它下面、優化補助上面——原本
        固定排在「利息」後面、收入總計前面，改成提到這裡來。 */
@@ -24852,7 +24870,16 @@ function _checkoutPrintHTML(p,c){
   niRows.push('<td>補回來的錢</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.takeback.toLocaleString()+'</td><td></td>');
   niRows.push('<td>訂金</td><td style="color:#aaa;">月費單自動帶入</td><td class="num">'+c.deposit.toLocaleString()+'</td><td></td>');
   niRows.push('<td>退費</td><td style="color:#aaa;">月費單自動帶入</td><td></td><td class="num">'+c.refund.toLocaleString()+'</td>');
-  var coreSum=c.regFee+c.monthFee+c.agencyFee+c.extendFee+c.insurance+c.dinnerFee+c.takeback+c.deposit-c.refund;
+  /* 2026-12-14：退托退費跟一般「退費」分開獨立一行，且底下逐筆列出
+     是誰、哪天離園、退多少，不是只看一個總額——跟月費單自己的退托
+     退費明細呈現方式一致。 */
+  if(c.wds&&c.wds.length){
+    niRows.push('<td>退托退費</td><td style="color:#aaa;">月費單自動帶入</td><td></td><td class="num">'+c.wdTotal.toLocaleString()+'</td>');
+    c.wds.forEach(function(w){
+      niRows.push('<td style="padding-left:16px;color:#999;">－'+(w.name||'')+'</td><td style="color:#999;">'+(w.date||'')+(w.note?'／'+w.note:'')+'</td><td></td><td class="num" style="color:#999;">'+(parseFloat(w.amount)||0).toLocaleString()+'</td>');
+    });
+  }
+  var coreSum=c.regFee+c.monthFee+c.agencyFee+c.extendFee+c.insurance+c.dinnerFee+c.takeback+c.deposit-c.refund-c.wdTotal;
   coreEntries.forEach(function(r){
     var amt=parseFloat(r.amount)||0;coreSum+=amt;
     niRows.push('<td>'+(r.cat||'')+'</td><td>'+(r.note||'')+'</td><td class="num">'+amt.toLocaleString()+'</td><td></td>');
@@ -28992,7 +29019,12 @@ var CHILDFEE=(function(){
     });
     return sums;
   }
-  return{init:init,changeYM:changeYM,setField:setField,setCls:setCls,setChild:setChild,incInit:incInit,incChangeYM:incChangeYM,openWd:openWd,closeWd:closeWd,saveWd:saveWd,deleteWd:deleteWd,refresh:render,incRefresh:incRender,checkPw:checkPw,openPinOv:openPinOv,closePinOv:closePinOv,openNewChild:openNewChild,closeNewChild:closeNewChild,ncClsChanged:ncClsChanged,saveNewChild:saveNewChild,printIncomeReport:printIncomeReport,previewFeeReport:previewFeeReport,printSlips:printSlips,openUnpaid:openUnpaid,closeUnpaid:closeUnpaid,jumpToChild:jumpToChild,ensureAttached:load,listPeriodsForCheckout:listPeriodsForCheckout,incomeSumsForPeriod:incomeSumsForPeriod,openAssignTeacher:openAssignTeacher,closeAssignTeacher:closeAssignTeacher,asClsChanged:asClsChanged,saveAssignTeacher:saveAssignTeacher,
+  /* 2026-12-14：給結帳頁用，讓它能列出這一期的退托退費明細（不只是
+     月費單自己知道有這筆退費，結帳那邊完全看不到是誰、退了多少）。 */
+  function withdrawalsForPeriod(pk){
+    return db.withdrawals[pk]||[];
+  }
+  return{init:init,changeYM:changeYM,setField:setField,setCls:setCls,setChild:setChild,incInit:incInit,incChangeYM:incChangeYM,openWd:openWd,closeWd:closeWd,saveWd:saveWd,deleteWd:deleteWd,refresh:render,incRefresh:incRender,checkPw:checkPw,openPinOv:openPinOv,closePinOv:closePinOv,openNewChild:openNewChild,closeNewChild:closeNewChild,ncClsChanged:ncClsChanged,saveNewChild:saveNewChild,printIncomeReport:printIncomeReport,previewFeeReport:previewFeeReport,printSlips:printSlips,openUnpaid:openUnpaid,closeUnpaid:closeUnpaid,jumpToChild:jumpToChild,ensureAttached:load,listPeriodsForCheckout:listPeriodsForCheckout,incomeSumsForPeriod:incomeSumsForPeriod,withdrawalsForPeriod:withdrawalsForPeriod,openAssignTeacher:openAssignTeacher,closeAssignTeacher:closeAssignTeacher,asClsChanged:asClsChanged,saveAssignTeacher:saveAssignTeacher,
     openDinnerSub:openDinnerSub,closeDinnerSub:closeDinnerSub,toggleDinnerSub:toggleDinnerSub,setDinnerQtyByType:setDinnerQtyByType};
 })();
 
@@ -29872,7 +29904,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261212231729--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261214155616--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
