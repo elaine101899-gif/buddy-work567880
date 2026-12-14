@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261214155616';
+  var BUILD='20261214161207';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -27601,9 +27601,29 @@ var CHILDFEE=(function(){
         if(!byType['調整'])byType['調整']={days:0,amount:0};
         byType['調整'].amount+=billedAmt;
       } else {
-        var scaled=entries.map(function(e){return Math.round(e.refund*billedAmt/liveTotal);});
-        var sumScaled=0;scaled.forEach(function(v){sumScaled+=v;});
-        scaled[scaled.length-1]+=(billedAmt-sumScaled);
+        /* 2026-12-14：原本是按比例把帳單金額平均分攤到每一天，但使用者
+           反映實際狀況常常是「腸病毒這類單日秒退的假別上一期已經退過
+           了，這期帳單金額（手動改過的）只代表還沒退的那部分（通常是
+           病假/住院這種連續請假）」——按比例分攤會把已經退過的腸病毒
+           也硬算進一部分，跟事實不符（例如許恩愷：335元帳單金額其實
+           全部是病假的錢，腸病毒2天已經在上一期退完了）。改成優先把
+           帳單金額分給「非單日秒退」的假別（病假/住院這類連續請假，
+           比較可能是這期才新發生、還沒退過的），腸病毒/腸-停課/颱風假/
+           豪雨假這類放到最後才分，金額不夠分的話它們才會是0。 */
+        var flatTypes=['腸病毒','腸-停課','颱風假','豪雨假'];
+        var order=entries.map(function(e,i){return i;}).sort(function(ia,ib){
+          var fa=flatTypes.indexOf(entries[ia].type)>=0?1:0;
+          var fb=flatTypes.indexOf(entries[ib].type)>=0?1:0;
+          return fa-fb;
+        });
+        var scaled=new Array(entries.length).fill(0);
+        var remaining=billedAmt;
+        order.forEach(function(idx){
+          var give=Math.min(entries[idx].refund,Math.max(remaining,0));
+          scaled[idx]=give;
+          remaining-=give;
+        });
+        if(remaining&&order.length)scaled[order[order.length-1]]+=remaining;
         entries.forEach(function(e,i){
           if(!byType[e.type])byType[e.type]={days:0,amount:0};
           byType[e.type].days++;
@@ -29904,7 +29924,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261214155616--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261214161207--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
