@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261214161207';
+  var BUILD='20261216195834';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -6419,7 +6419,7 @@ function GO(id, _roleRetry) {
     else if (_weekBForceTh) { SWB(1); }
     else { SWB(_twB.wk||1); }
   }
-  if (id === 'teach') { YR((new Date()>=new Date(2026,7,1))?'115':'114'); }
+  if (id === 'teach') { YR((new Date()>=new Date(2026,7,1))?'115':'114'); if(typeof TEACHSYNC!=='undefined')TEACHSYNC.load(); }
   if (id === 'diary') { if (typeof DIARY !== 'undefined') DIARY.openDiary(); }
   if (id === 'leave') { if (typeof LEAVE !== 'undefined') LEAVE.init(); }
   if (id === 'schedule') { if (typeof SCHEDULE !== 'undefined') SCHEDULE.init(); }
@@ -25351,7 +25351,14 @@ var BODYTEMP=(function(){
 /* ── 教學課程雲端同步（admin 後台編輯即時同步到所有裝置） ── */
 var TEACHSYNC=(function(){
   var db={items:{}};
-  var _fbAttached=false;
+  /* 2026-12-16：原本只用一個布林值記「有沒有連過」，連過一次之後
+     attachFb() 就永遠不會再執行——代表這個監聽器綁的是「第一次打開
+     教學課程那一刻,CURRENT_COMPANY剛好是哪家公司」的雲端路徑,之後
+     不管怎麼切換公司都不會重新綁定,變成兩家公司共用的畫面(同一份
+     week-page靜態DOM)一直套用著第一家公司的雲端資料,看起來就像
+     「小布迪改課程,邦比諾也跟著變」。改成跟其他模組一樣記公司別，
+     公司真的換了才解除舊監聽、重新綁定新公司的路徑。 */
+  var _fbRef=null,_fbAttachedCompany=null;
 
   function actId(actEl){
     var card=actEl.closest('.class-card');
@@ -25443,11 +25450,14 @@ var TEACHSYNC=(function(){
     try{localStorage.setItem('_tsPatched_03','1');}catch(e){}
   }
   function attachFb(){
-    if(_fbAttached)return;
+    if(_fbAttachedCompany===CURRENT_COMPANY)return;
     var fb=_fbInit();
     if(!fb)return;
-    _fbAttached=true;
-    fb.ref('xiaobuddyClean/teachSync').on('value',function(snap){
+    if(_fbRef){try{_fbRef.off('value');}catch(e){}}
+    _fbAttachedCompany=CURRENT_COMPANY;
+    db={items:{}};
+    _fbRef=fb.ref('xiaobuddyClean/teachSync');
+    _fbRef.on('value',function(snap){
       db={items:snap.val()||{}};
       try{localStorage.setItem('teachSyncDB',JSON.stringify(db));}catch(e){}
       _patchWrongContent();
@@ -29924,7 +29934,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261214161207--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261216195834--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
