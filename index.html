@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261216195834';
+  var BUILD='20261217091603';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -14760,10 +14760,11 @@ var PAYROLL=(function(){
     return rows;
   }
   /* 年資：照特休起算日算（不是到職日——特休起算日可能因為承認前份工作
-     年資而比到職日早），算到這份薪資表所在月份的月底，只顯示幾年幾個月
-     不顯示到日，不滿1個月就只顯示「0個月」。育嬰留職停薪期間不算年資
-     （跟特休起算的「暫停年資」同一個概念），所以要把pauseText（育嬰假
-     區間）解析出來的留停天數從asOf往回扣掉，再去算經過了幾個月。 */
+     年資、或優於法規多給特休而比到職日早），算到這份薪資表所在月份的
+     月底。2026-12-17 使用者要求改成年月日都要顯示（原本只顯示幾年幾
+     個月，不顯示到日）。育嬰留職停薪期間不算年資（跟特休起算的「暫停
+     年資」同一個概念），所以要把pauseText（育嬰假區間）解析出來的
+     留停天數從asOf往回扣掉，再去算經過了幾年幾個月幾天。 */
   function _tenureText(anchorIso,asOfIso,pauseText){
     if(!anchorIso)return '';
     var a=new Date(anchorIso+'T00:00:00');
@@ -14773,13 +14774,17 @@ var PAYROLL=(function(){
     var pauses=_parsePauseRanges(pauseText);
     var pd=_pauseDaysInRange(pauses,fmt(a),fmt(b));
     if(pd>0){b=new Date(b);b.setDate(b.getDate()-pd);if(b<a)b=new Date(a);}
-    var months=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth());
-    if(b.getDate()<a.getDate())months--;
-    if(months<0)months=0;
-    var y=Math.floor(months/12),m=months%12;
-    if(y>0&&m>0)return y+'年'+m+'個月';
-    if(y>0)return y+'年';
-    return m+'個月';
+    var y=b.getFullYear()-a.getFullYear();
+    var m=b.getMonth()-a.getMonth();
+    var d=b.getDate()-a.getDate();
+    if(d<0){m--;d+=new Date(b.getFullYear(),b.getMonth(),0).getDate();}
+    if(m<0){y--;m+=12;}
+    if(y<0)y=0;
+    var parts=[];
+    if(y>0)parts.push(y+'年');
+    if(m>0)parts.push(m+'個月');
+    if(d>0||!parts.length)parts.push(d+'天');
+    return parts.join('');
   }
   function _personSlipHtml(p,name,rec){
     var roc=_rocFromLabel(p.label);
@@ -29934,7 +29939,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261216195834--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261217091603--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
