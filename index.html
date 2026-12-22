@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261222101048';
+  var BUILD='20261222115425';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -10641,13 +10641,21 @@ var DIARY=(function(){
     var clsBdColor=CLSBDCOLOR[cls];
     var students=getStudents(cls,dayData.iso);
     var domColor=DC_MAP[act.dom]||clsBdColor;
-    /* 優先用 TEACHSYNC 覆蓋後的名稱查範本，找不到再用原始名稱 */
-    var _defBase=_dActDB[act.name]||_dActDB[_origActName]||{};
+    /* 優先用 TEACHSYNC 覆蓋後的名稱查範本，找不到再用原始名稱——
+       2026-12-22：國定假日這天本來就沒有範本可查（act.name 被改成
+       「◯◯紀念日，放假一天」，_dActDB 裡當然查不到），原本的 fallback
+       邏輯會改用「放假前那堂課原本的名字」(_origActName) 去找範本，
+       結果就是國定假日的教保日誌還是帶出原本那堂課的教學資源／活動
+       引導重點，跟畫面上「國定假日」的標籤完全矛盾。國定假日直接不要
+       套用任何範本，維持空白讓老師自己視當天實際情況填寫。 */
+    var _defBase=(act.dom==='國定假日')?{}:(_dActDB[act.name]||_dActDB[_origActName]||{});
     /* 同一活動若各班觀察指標不同，可用 byCls 放分班專屬內容；沒有就用共通版 */
     var _def=(_defBase.byCls&&_defBase.byCls[cls])||_defBase;
     /* 小布迪老師填的教學資源／活動引導重點，邦比諾沒自己填過的話直接沿用（見 _sharedResourceDB）；
-       自己這邊存過的（saved.resource/saved.steps）優先權還是最高，不會被共用資料蓋掉。 */
-    var _sharedR=_sharedResourceDB[key];
+       自己這邊存過的（saved.resource/saved.steps）優先權還是最高，不會被共用資料蓋掉。
+       國定假日當天不該沿用小布迪分享過來的舊教學資源／步驟（那是放假前
+       那堂課留下的，跟當天的「放假」狀態矛盾），直接當作沒有共用資料。 */
+    var _sharedR=(act.dom==='國定假日')?null:_sharedResourceDB[key];
     var resource=(saved.resource!==undefined&&saved.resource!==null&&saved.resource!=='')?saved.resource:((_sharedR&&_sharedR.resource)?_sharedR.resource:(_def.res||''));
     var _hasRealSteps=saved.steps&&saved.steps.some&&saved.steps.some(function(s){return s&&s.trim().length>0;});
     var _hasSharedSteps=_sharedR&&_sharedR.steps&&_sharedR.steps.some&&_sharedR.steps.some(function(s){return s&&s.trim().length>0;});
@@ -29952,7 +29960,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261222101048--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261222115425--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
