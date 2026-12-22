@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261217163555';
+  var BUILD='20261222101048';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -25413,16 +25413,25 @@ var TEACHSYNC=(function(){
          _matsArr() 會把畫面上還看得到、但其實已經被別人刪掉的舊資源
          一起送回 Firebase，變成剛刪掉的資源過一陣子又自己冒出來——
          先比對現在畫面上的標籤跟同步資料是否一樣，不一樣才重畫，減少
-         不必要的畫面閃動。 */
+         不必要的畫面閃動。
+         2026-12-21：把全部教學資源刪光存檔（matsArr=[]）之後，Firebase
+         對「空陣列」的 set() 等同整個刪掉這個節點，不會真的存成[]——
+         下次雲端快照抓回來 item.mats 就是 undefined，跟「這一筆從來
+         沒存過教學資源」沒辦法分辨，這裡的 if(item.mats) 判斷式會直接
+         跳過、完全不碰 DOM，導致畫面上寫死在HTML裡的範本教學資源永遠
+         不會被清空，使用者感覺「怎麼刪都刪不掉」。改成讀取跟下面
+         pushMats() 一樣的清空標記 ['__EMPTY__']，判斷式也跟著放寬到
+         「存過清空標記」這個情況，統一視為「要清空畫面上的教學資源」。 */
       if(item.mats){
+        var realMats=(item.mats.length===1&&item.mats[0]==='__EMPTY__')?[]:item.mats;
         var mb=el.querySelector('.mat-tags');
         if(mb){
           var curTags=[],curEls=mb.querySelectorAll('.mat-tag');
           for(var ti=0;ti<curEls.length;ti++)curTags.push(curEls[ti].textContent);
-          var same=curTags.length===item.mats.length&&curTags.every(function(t,ti2){return t===item.mats[ti2];});
+          var same=curTags.length===realMats.length&&curTags.every(function(t,ti2){return t===realMats[ti2];});
           if(!same){
             mb.innerHTML='';
-            item.mats.forEach(function(m){
+            realMats.forEach(function(m){
               var tg=document.createElement('span');tg.className='mat-tag';tg.textContent=m;
               mb.appendChild(tg);
             });
@@ -25520,7 +25529,14 @@ var TEACHSYNC=(function(){
     if(!db.items[id])db.items[id]={};
     db.items[id].mats=matsArr;
     save();
-    _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/mats',matsArr,0);
+    /* 2026-12-21：matsArr 刪光變成[]時，Firebase .set([]) 等同整個刪掉
+       這個節點（不會真的存成空陣列），下次雲端抓回來就是 undefined，
+       跟「從來沒存過」沒辦法分辨，apply() 只好完全不處理、畫面上寫死
+       的範本內容就永遠清不掉。改成真的清空時存一個清空標記陣列，讓
+       雲端留得住「這裡已經被使用者清空」這件事，不會被 Firebase 自動
+       吃掉——apply() 那邊看到這個標記會還原成真正的空陣列再比對。 */
+    var toSend=matsArr.length?matsArr:['__EMPTY__'];
+    _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/mats',toSend,0);
   }
   load();
   return{load:load,apply:apply,pushField:pushField,pushMats:pushMats,getDB:function(){return db;}};
@@ -29936,7 +29952,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261217163555--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261222101048--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
