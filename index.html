@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261227180543';
+  var BUILD='20261227181358';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -25577,19 +25577,38 @@ var TEACHSYNC=(function(){
       fail();
     }
   }
+  /* 2026-12-27：老師反映「教學課程改完隔天打開又變回去了」——原本
+     pushField() 綁在 oninput，打字每打一個字就立刻各自獨立送一次雲端
+     寫入，每一筆都有自己的10秒逾時＋重試。網路只要稍微卡一下，較早
+     那個字（內容還沒打完）的重試就可能比後面「已經打完整句」那次晚
+     送達，結果完整內容反而被半成品蓋過去——使用者畫面上看到的明明是
+     打完的版本，雲端卻悄悄被更舊的版本蓋掉，隔天重新整理就看到舊的。
+     改成debounce：持續打字時只更新本機、不會每個字都送，停下來600
+     毫秒才真的把這個欄位「當下最新的內容」送一次，同一個欄位先前還
+     沒送出的排程會被取消，確保同一個欄位任何時候最多只有一筆正在送
+     出的雲端寫入，不會有新舊兩筆互相搶著蓋過對方。 */
+  var _pfTimers={};
   function pushField(actEl,field,val){
     var id=actId(actEl);
     if(!db.items[id])db.items[id]={};
     db.items[id][field]=val;
     save();
-    _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/'+field,val,0);
-    /* 課程領域/名稱一改，立刻叫王國（點點）去比對已經存檔的適性記錄，
-       有落差直接自動修正，不用等老師自己發現、或等誰哪天打開王國才抓到——
-       免得老師都已經傳去 Google 雲端了才發現要重傳一次。 */
-    if((field==='dom'||field==='name')&&typeof KINGDOM!=='undefined'&&KINGDOM._syncNow){
-      setTimeout(function(){KINGDOM._syncNow();},400);
-    }
+    var tk=id+'|'+field;
+    if(_pfTimers[tk])clearTimeout(_pfTimers[tk]);
+    _pfTimers[tk]=setTimeout(function(){
+      delete _pfTimers[tk];
+      _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/'+field,val,0);
+      /* 課程領域/名稱一改，叫王國（點點）去比對已經存檔的適性記錄，
+         有落差直接自動修正，不用等老師自己發現、或等誰哪天打開王國才抓到——
+         免得老師都已經傳去 Google 雲端了才發現要重傳一次。 */
+      if((field==='dom'||field==='name')&&typeof KINGDOM!=='undefined'&&KINGDOM._syncNow){
+        setTimeout(function(){KINGDOM._syncNow();},400);
+      }
+    },600);
   }
+  /* 同一個理由（見上面 pushField 的說明）：連續快速刪好幾個教學資源
+     標籤時，也比照 debounce，避免兩筆雲端寫入互相搶著蓋過對方。 */
+  var _pmTimers={};
   function pushMats(actEl,matsArr){
     var id=actId(actEl);
     if(!db.items[id])db.items[id]={};
@@ -25602,7 +25621,11 @@ var TEACHSYNC=(function(){
        雲端留得住「這裡已經被使用者清空」這件事，不會被 Firebase 自動
        吃掉——apply() 那邊看到這個標記會還原成真正的空陣列再比對。 */
     var toSend=matsArr.length?matsArr:['__EMPTY__'];
-    _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/mats',toSend,0);
+    if(_pmTimers[id])clearTimeout(_pmTimers[id]);
+    _pmTimers[id]=setTimeout(function(){
+      delete _pmTimers[id];
+      _pushWithRetry('xiaobuddyClean/teachSync/'+id+'/mats',toSend,0);
+    },600);
   }
   load();
   return{load:load,apply:apply,pushField:pushField,pushMats:pushMats,getDB:function(){return db;}};
@@ -30018,7 +30041,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261227180543--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261227181358--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
