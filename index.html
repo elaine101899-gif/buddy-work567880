@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261222115425';
+  var BUILD='20261227151200';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -10570,8 +10570,13 @@ var DIARY=(function(){
           for(var _tsk in _tsItems){
             if(_tsk.length>=_tsSuffix.length&&_tsk.slice(-_tsSuffix.length)===_tsSuffix){
               act=JSON.parse(JSON.stringify(act));
-              if(_tsItems[_tsk].name)act.name=_tsItems[_tsk].name;
-              if(_tsItems[_tsk].dom)act.dom=_tsItems[_tsk].dom;
+              /* 2026-12-27：原本用 if(值) 判斷要不要套用覆蓋，國定假日
+                 把內容清空成空字串時（空字串是 falsy）就會被當成「沒有
+                 覆蓋」整個跳過，維持放假前那堂課的舊內容——改成
+                 !=null，只要 TEACHSYNC 真的存過這個欄位（就算是空字串）
+                 就套用，才能真的清得掉。 */
+              if(_tsItems[_tsk].name!=null)act.name=_tsItems[_tsk].name;
+              if(_tsItems[_tsk].dom!=null)act.dom=_tsItems[_tsk].dom;
               break;
             }
           }
@@ -10621,10 +10626,15 @@ var DIARY=(function(){
       for(var _tsk2 in _tsItems2){
         if(_tsk2.length>=_tsSuffix2.length&&_tsk2.slice(-_tsSuffix2.length)===_tsSuffix2){
           act=JSON.parse(JSON.stringify(act));
-          if(_tsItems2[_tsk2].name)act.name=_tsItems2[_tsk2].name;
-          if(_tsItems2[_tsk2].content)act.desc=_tsItems2[_tsk2].content;
-          if(_tsItems2[_tsk2].ind)act.ind=_tsItems2[_tsk2].ind;
-          if(_tsItems2[_tsk2].dom)act.dom=_tsItems2[_tsk2].dom;
+          /* 2026-12-27：原本用 if(值) 判斷要不要套用覆蓋，國定假日把
+             指標／活動內容清空成空字串時（空字串是 falsy）就會被當成
+             「沒有覆蓋」整個跳過，維持放假前那堂課的舊指標/舊內容——
+             改成 !=null，只要 TEACHSYNC 真的存過這個欄位（就算是空
+             字串）就套用，才能真的清得掉。 */
+          if(_tsItems2[_tsk2].name!=null)act.name=_tsItems2[_tsk2].name;
+          if(_tsItems2[_tsk2].content!=null)act.desc=_tsItems2[_tsk2].content;
+          if(_tsItems2[_tsk2].ind!=null)act.ind=_tsItems2[_tsk2].ind;
+          if(_tsItems2[_tsk2].dom!=null)act.dom=_tsItems2[_tsk2].dom;
           break;
         }
       }
@@ -29960,7 +29970,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261222115425--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261227151200--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
