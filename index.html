@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261227151200';
+  var BUILD='20261227180543';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -8096,52 +8096,66 @@ function _stripPhotos(rep){
   if(rep.photos){var ph={};for(var pk in rep.photos){var pa=rep.photos[pk]||[];ph[pk]=(pa[0]?1:0)+(pa[1]?1:0);}copy._ph=ph;}
   return copy;
 }
-function _pushAsrReport(key,retryCount){
+/* 2026-12-27：老師反映「適性存檔之後畫面顯示已儲存，但照片放了好幾次
+   還是存不了／過一陣子又不見了」——追到原因是按下儲存那一瞬間，畫面
+   上就立刻顯示「已儲存」，但那只代表本機存檔完成，真正同步到雲端的
+   文字跟照片都是非同步的，最長可能要等十幾秒（含重試）才會真的確定
+   成功或失敗。老師看到「已儲存」就放心切出去，這些 setTimeout 就會
+   被瀏覽器直接砍掉、永遠不會真的送到雲端。加一個 onDone(ok) callback，
+   用 state 物件讓文字、照片兩條各自獨立重試的路徑都回報完才真正判定
+   這筆存檔成功與否，saveF() 才會等到「真的」同步完成才顯示成功。 */
+function _pushAsrReport(key,retryCount,onDone,_state){
+  var state=_state||{textDone:false,photoDone:false,textOk:false,photoOk:false,finished:false};
+  function _maybeFinish(){
+    if(state.finished)return;
+    if(state.textDone&&state.photoDone){state.finished=true;if(onDone)onDone(state.textOk&&state.photoOk);}
+  }
   var fb=_fbInit();
-  if(!fb)return;
+  if(!fb){state.textDone=true;state.textOk=false;state.photoDone=true;state.photoOk=false;_maybeFinish();return;}
   var rep=asrDB.reports[key];
-  if(!rep)return;
+  if(!rep){state.textDone=true;state.textOk=true;state.photoDone=true;state.photoOk=true;_maybeFinish();return;}
   var lightRep=_stripPhotos(rep);
   var done=false;
   var timer=setTimeout(function(){
     if(done)return;done=true;
-    if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1);},4000);
+    if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1,onDone,state);},4000);
+    else{state.textDone=true;state.textOk=false;_maybeFinish();}
   },8000);
   try{
     fb.ref('xiaobuddyClean/asr/reports/'+key).set(lightRep,function(err){
       if(done)return;done=true;clearTimeout(timer);
       if(err){
-        if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1);},4000);
-      }
+        if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1,onDone,state);},4000);
+        else{state.textDone=true;state.textOk=false;_maybeFinish();}
+      } else {state.textDone=true;state.textOk=true;_maybeFinish();}
     });
   }catch(e){
     clearTimeout(timer);
-    if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1);},4000);
+    if(retryCount<1)setTimeout(function(){_pushAsrReport(key,retryCount+1,onDone,state);},4000);
+    else{state.textDone=true;state.textOk=false;_maybeFinish();}
   }
   /* 照片走獨立路徑、獨立推送，失敗不影響文字內容已經存成功這件事。
-     2026-11-29：這裡原本完全沒有失敗處理——.set() 連第二個參數(callback)
-     都沒傳，網路不穩或照片太大寫入逾時時會整個靜默失敗，老師自己的
-     手機本機還留著照片所以看起來正常，但其他裝置（組長、園長）打開
-     同一份紀錄用 _fetchAsrPhotos() 去雲端抓，永遠抓不到，變成「老師說
-     存好了，組長打開卻沒有照片」。改成跟上面文字那段一樣，失敗時重試
-     一次，兩次都失敗才真的放棄，並跳出提示讓老師知道要檢查網路、
-     重新按一次儲存，不要誤以為已經存好了。 */
-  _pushAsrPhotos(key,rep.photos,0);
+     只在第一次呼叫（沒有帶 _state）時觸發，重試時文字那段會自己帶著
+     同一個 state 物件遞迴呼叫，不用再重複觸發一次照片推送。 */
+  if(!_state)_pushAsrPhotos(key,rep.photos,0,function(ok){state.photoDone=true;state.photoOk=ok;_maybeFinish();});
 }
-function _pushAsrPhotos(key,photos,retryCount){
-  if(!photos||!Object.keys(photos).length)return;
+function _pushAsrPhotos(key,photos,retryCount,onDone){
+  if(!photos||!Object.keys(photos).length){if(onDone)onDone(true);return;}
   var fb=_fbInit();
-  if(!fb)return;
+  if(!fb){if(onDone)onDone(false);return;}
   var done=false;
   var fail=function(){
-    if(retryCount<1){setTimeout(function(){_pushAsrPhotos(key,photos,retryCount+1);},4000);}
-    else if(typeof _xbdDB!=='undefined'){_xbdDB.showErr('⚠️ 照片同步到雲端失敗，其他裝置可能看不到這份照片，請檢查網路連線後重新按一次「儲存」');}
+    if(retryCount<1){setTimeout(function(){_pushAsrPhotos(key,photos,retryCount+1,onDone);},4000);}
+    else {
+      if(typeof _xbdDB!=='undefined'){_xbdDB.showErr('⚠️ 照片同步到雲端失敗，其他裝置可能看不到這份照片，請檢查網路連線後重新按一次「儲存」');}
+      if(onDone)onDone(false);
+    }
   };
   var timer=setTimeout(function(){if(done)return;done=true;fail();},12000);
   try{
     fb.ref('xiaobuddyClean/asr/photos/'+key).set(photos,function(err){
       if(done)return;done=true;clearTimeout(timer);
-      if(err)fail();
+      if(err)fail(); else if(onDone)onDone(true);
     });
   }catch(e2){
     if(done)return;done=true;clearTimeout(timer);
@@ -9050,18 +9064,24 @@ var ASR = (function() {
   /* 存檔的實際寫入邏輯抽成共用函式——「儲存」按鈕跟「傳給組長」按鈕都要呼叫，
      不然老師按了傳給組長以為資料存好了，其實只是把畫面上還沒存檔的內容輸出
      成一份 HTML，App 本身完全沒記到，王國議事廳巡視才會查不到。 */
-  function _doSave(){
+  function _doSave(onDone){
     var r=document.getElementById('asrRef');
     var p=document.getElementById('asrPar');
     var _actsArr=[];var _aCnt=document.querySelectorAll('.asr-arow').length;for(var _ai=0;_ai<_aCnt;_ai++){var _dE=document.getElementById('asrDom'+_ai);var _iE=document.getElementById('asrInd'+_ai);var _nE=document.getElementById('asrNm'+_ai);_actsArr.push({dom:_dE?_dE.value:'',ind:_iE?_iE.value:'',name:_nE?_nE.value:''});}
     var _saveKey=selYear+"_"+selTheme+"_"+fCtx.tid+fCtx.cid+fCtx.wno;
     asrDB.reports[_saveKey]={wno:fCtx.wno,reflection:r?r.value:'',parentFeedback:p?p.value:'',photos:fCtx.photos,cropStates:crpSt,acts:_actsArr,_ts:Date.now()};
     _idbDel(_draftKey());
-    asrSave();_pushAsrReport(_saveKey,0);
+    asrSave();_pushAsrReport(_saveKey,0,onDone);
   }
   function saveF(){
-    _doSave();
-    cf();rdrW();rdrC();toast('已儲存！');
+    /* 2026-12-27：原本_doSave()一呼叫完就立刻顯示「已儲存！」，但那只是
+       本機存檔完成，真正同步到雲端（尤其照片）是非同步的，最長要等十幾
+       秒才會確定成功——老師看到「已儲存」就放心切出去，其實雲端根本還
+       沒存到。改成先顯示「儲存中」，等真的同步確定成功才顯示「已儲存」，
+       失敗的話 _pushAsrPhotos/_pushAsrReport 內部自己會跳錯誤提示。 */
+    toast('💾 儲存中…');
+    _doSave(function(ok){if(ok)toast('✓ 已儲存並同步到雲端');});
+    cf();rdrW();rdrC();
   }
   function setYrTh(){
     var yr=document.getElementById("selYrDrop").value;
@@ -10819,9 +10839,20 @@ var DIARY=(function(){
       _ts:Date.now() /* 存檔時間戳：同步時用來判斷本機和雲端哪份較新，避免舊資料把新修改蓋掉 */
     };
     dbSave();
-    _pushDiaryEntry(key,0);
-    _pushDiaryResource(key,0);
-    dToast('✓ 已儲存');
+    /* 2026-12-27：本機存檔（上面的dbSave()）一完成就顯示「已儲存」太早——
+       真正同步到雲端最長要等快20秒（含重試）才會確定成功，使用者看到
+       「已儲存」就放心切出去，雲端其實根本還沒存到，之後換裝置或本機
+       資料被清掉才會發現不見了。改成先顯示「儲存中」，等兩個雲端同步
+       都確定成功才顯示「已儲存」，失敗的話個別函式自己會跳錯誤提示。 */
+    dToast('💾 儲存中…');
+    var _pending=2,_allOk=true;
+    function _onOneDone(ok){
+      if(!ok)_allOk=false;
+      _pending--;
+      if(_pending<=0&&_allOk)dToast('✓ 已儲存並同步到雲端');
+    }
+    _pushDiaryEntry(key,0,_onOneDone);
+    _pushDiaryResource(key,0,_onOneDone);
   }
   /* 「套用到本週其他班級的同一課程」：很多課程在同一週會被好幾個班級（年段）
      重複安排，內容幾乎一樣。老師在其中一班打好「活動引導重點」後按這顆鈕，
@@ -10861,33 +10892,50 @@ var DIARY=(function(){
     dToast('✓ 已套用到 '+targets.length+' 個班級，記得各班再去微調');
   }
   /* 只有小布迪填的「教學資源／活動引導重點」會推到共用路徑給邦比諾沿用；
-     邦比諾自己存檔不會回推，避免邦比諾自訂的內容反過來蓋掉小布迪的版本。 */
-  function _pushDiaryResource(key,retryCount){
-    if(typeof CURRENT_COMPANY!=='undefined'&&CURRENT_COMPANY==='bambino')return;
+     邦比諾自己存檔不會回推，避免邦比諾自訂的內容反過來蓋掉小布迪的版本。
+     2026-12-27：加一個 onDone(ok) callback，saveForm() 要靠它才知道
+     這筆到底真的同步成功了沒，不能只看本機存檔有沒有跑完。 */
+  function _pushDiaryResource(key,retryCount,onDone){
+    if(typeof CURRENT_COMPANY!=='undefined'&&CURRENT_COMPANY==='bambino'){if(onDone)onDone(true);return;}
     var _fbR=_fbInit();
-    if(!_fbR)return;
+    if(!_fbR){if(onDone)onDone(false);return;}
     var _eR=diaryDB.entries[key];
-    if(!_eR)return;
+    if(!_eR){if(onDone)onDone(true);return;}
     var payload={resource:_eR.resource||'',steps:_eR.steps||[],_ts:_eR._ts||Date.now()};
     var done=false;
     var timer=setTimeout(function(){
       if(done)return;done=true;
-      if(retryCount<1)setTimeout(function(){_pushDiaryResource(key,retryCount+1);},4000);
+      if(retryCount<1)setTimeout(function(){_pushDiaryResource(key,retryCount+1,onDone);},4000);
+      else if(onDone)onDone(false);
     },8000);
     try{
       _fbR.ref('xiaobuddyClean/diaryResourceSync/'+key.replace(/\//g,'_')).set(payload,function(err){
         if(done)return;done=true;clearTimeout(timer);
-        if(err&&retryCount<1)setTimeout(function(){_pushDiaryResource(key,retryCount+1);},4000);
+        if(err){
+          if(retryCount<1)setTimeout(function(){_pushDiaryResource(key,retryCount+1,onDone);},4000);
+          else if(onDone)onDone(false);
+        } else if(onDone)onDone(true);
       });
-    }catch(e){ if(!done){done=true;clearTimeout(timer);} }
+    }catch(e){ if(!done){done=true;clearTimeout(timer);if(onDone)onDone(false);} }
   }
   /* 推上雲端；失敗會重試，重試仍失敗才提示（原本失敗完全無聲，
-     導致雲端停留舊版，隔天重新整理時舊版又把本機剛存的內容蓋掉） */
-  function _pushDiaryEntry(key,retryCount){
+     導致雲端停留舊版，隔天重新整理時舊版又把本機剛存的內容蓋掉）。
+     2026-12-27：老師反映「存檔之後畫面顯示已儲存，但隔幾天/換個裝置
+     看又不見了」——追到原因是 saveForm() 按下去的瞬間就立刻顯示
+     「✓ 已儲存」，但那只代表本機（localStorage/IndexedDB）存檔完成，
+     真正同步到雲端的這個函式是非同步的，最長可能要等快20秒（含重試）
+     才會真的確定成功或失敗。使用者看到「已儲存」就安心切換畫面、關掉
+     分頁或切出App（尤其手機上很常見），這個函式的 setTimeout 就會被
+     瀏覽器直接砍掉、永遠不會真的送到雲端，但使用者完全不知道，直到
+     換一台裝置、或這台裝置的本機資料被清掉（例如iOS Safari的儲存空間
+     回收機制）才會發現其實沒存上去。加一個 onDone(ok) callback，讓
+     saveForm() 可以等到「真的」同步完成才顯示成功，不要讓使用者在
+     實際還沒確定送達雲端之前就得到「已儲存」的錯誤安心感。 */
+  function _pushDiaryEntry(key,retryCount,onDone){
     var _fbD=_fbInit();
-    if(!_fbD)return;
+    if(!_fbD){if(onDone)onDone(false);return;}
     var _eD=diaryDB.entries[key];
-    if(!_eD)return;
+    if(!_eD){if(onDone)onDone(true);return;}
     var payload={
       studentId:_eD.studentId||'',
       resource:_eD.resource||'',
@@ -10900,21 +10948,21 @@ var DIARY=(function(){
     var done=false;
     var timer=setTimeout(function(){
       if(done)return;done=true;
-      if(retryCount<1){setTimeout(function(){_pushDiaryEntry(key,retryCount+1);},4000);}
-      else{dToast('⚠️ 日誌同步逾時，請檢查網路後重新儲存一次',true);}
+      if(retryCount<1){setTimeout(function(){_pushDiaryEntry(key,retryCount+1,onDone);},4000);}
+      else{dToast('⚠️ 日誌同步逾時，請檢查網路後重新儲存一次',true);if(onDone)onDone(false);}
     },8000);
     try{
       _fbD.ref('xiaobuddyClean/diarySync/'+key.replace(/\//g,'_')).set(payload,function(err){
         if(done)return;done=true;clearTimeout(timer);
         if(err){
-          if(retryCount<1){setTimeout(function(){_pushDiaryEntry(key,retryCount+1);},4000);}
-          else{dToast('⚠️ 日誌同步失敗：'+(err.code||err.message||'請檢查網路後重新儲存'),true);}
-        }
+          if(retryCount<1){setTimeout(function(){_pushDiaryEntry(key,retryCount+1,onDone);},4000);}
+          else{dToast('⚠️ 日誌同步失敗：'+(err.code||err.message||'請檢查網路後重新儲存'),true);if(onDone)onDone(false);}
+        } else if(onDone)onDone(true);
       });
     }catch(e){
       clearTimeout(timer);
-      if(retryCount<1){setTimeout(function(){_pushDiaryEntry(key,retryCount+1);},4000);}
-      else{dToast('⚠️ 日誌同步失敗，請檢查網路後重新儲存一次',true);}
+      if(retryCount<1){setTimeout(function(){_pushDiaryEntry(key,retryCount+1,onDone);},4000);}
+      else{dToast('⚠️ 日誌同步失敗，請檢查網路後重新儲存一次',true);if(onDone)onDone(false);}
     }
   }
   function dToast(m,isErr){
@@ -29970,7 +30018,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261227151200--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261227180543--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
