@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261227181358';
+  var BUILD='20261228101430';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -26346,12 +26346,22 @@ var EXTENDCARE=(function(){
        17:46～18:15：196元
        18:16以後：每多30分鐘再加98元（18:16～18:45=294、18:46～19:15=392…）
      還沒接走（status==='active'）或沒有登記接走時間，還不知道最後是
-     哪個級距，先算0元，等真的填了接走時間才會算出正確金額。 */
+     哪個級距，先算0元，等真的填了接走時間才會算出正確金額。
+     2026-12-28：使用者確認小布迪這份名單裡的孩子原本就是談好17:30
+     才開始算延托費（舊制的A級名單），不是17:15，恢復成例外名單——
+     只有小布迪適用，邦比諾全部統一都是17:15。 */
+  var _TIER_1730_XBD={
+    '王品承':1,'胡語心':1,'何唯榛':1,'曾語洋':1,'韓宇棠':1,'張宇睿':1,'黃芯悅':1,
+    '劉煦琳':1,'吳品希':1,'呂婕瑄':1,'陳嶼樂':1,'蔡沐妘':1,'詹瑾侑':1,'林資振':1,
+    '蔡沛紜':1,'黃晨維':1,'蕭聖龍':1,'歐奕亨':1,'蕭昀婕':1,'吳雨恩':1,'蕭牧恒':1,
+    '宋沐澄':1,'陳希寧':1,'李岳恩':1
+  };
   function _tierFee(name,endTime,status){
     if(status==='active'||!endTime)return 0;
     var p=endTime.split(':');
     var mins=parseInt(p[0],10)*60+parseInt(p[1],10);
-    var cutoff=17*60+15;
+    var isBambino=(typeof CURRENT_COMPANY!=='undefined'&&CURRENT_COMPANY==='bambino');
+    var cutoff=(!isBambino&&_TIER_1730_XBD[name])?(17*60+30):(17*60+15);
     if(mins<=cutoff)return 0;
     var tierIdx=Math.ceil((mins-cutoff)/30);
     return tierIdx*98;
@@ -30041,7 +30051,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261227181358--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261228101430--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
