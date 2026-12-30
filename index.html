@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261228101430';
+  var BUILD='20261230141142';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -23274,11 +23274,13 @@ function _statSheetPrintHTML(title,items,person,y,m,totals,rowsArr){
     '<div class="meta-row"><span>'+y+' 年　'+m+' 月</span><span>盤點人員：'+(person||'＿＿＿＿＿')+'</span></div>'+
     '<h3>一、每月總數量</h3><table><thead><tr><th>品項</th><th>數量</th></tr></thead><tbody>'+totalsBody+'</tbody></table>'+
     '<h3>二、當月用品新增／拿取紀錄</h3><table><thead><tr><th>類型</th><th>日期</th><th>品項</th><th>數量</th><th>拿取者／簽名</th></tr></thead><tbody>'+rowsBody+'</tbody></table>'+
-    '</div><script>window.onload=function(){'+
-    'try{var wrap=document.querySelector(".wrap-ss");var capPx=(297-20)*96/25.4;var natural=wrap.scrollHeight;'+
-    'if(natural>capPx){wrap.style.zoom=(capPx/natural*0.98).toFixed(3);}}catch(e){}'+
-    'window.print();'+
-    '}<\/script></body></html>';
+    /* 2026-12-30：原本用 window.onload 量內容高度、超過一頁就用 zoom
+       硬縮，內容一多（例如這個月新增/拿取紀錄筆數多）就會被壓得極小
+       （使用者反映「印出來也太小張了吧」），而且瀏覽器排版分頁是看
+       縮放前的高度，縮放後畫面上看起來塞得下，印出來還是可能多印一張
+       幾乎全空白的頁——跟薪資表印錯頁那次是同一個問題。拿掉縮放，
+       改成讓內容自然分成好幾頁列印，維持可以正常閱讀的字體大小。 */
+    '</div><script>window.onload=function(){window.print();}<\/script></body></html>';
 }
 
 function _buildStatSheetModule(cfg){
@@ -23873,11 +23875,13 @@ function _pettyCashPrintHTML(p,t){
     '<div class="meta-row"><span>'+(p.startDate||'?')+' ～ '+(p.endDate||'?')+'</span></div>'+
     '<table><thead><tr><th>月日</th><th>科目</th><th>摘要</th><th>收入</th><th>支出</th><th>金額</th></tr></thead><tbody>'+rowsHtml+'</tbody></table>'+
     '<h3>科目分類統計</h3><table class="sumtbl"><thead><tr><th>項目</th><th>金額</th></tr></thead><tbody>'+sumHtml+'</tbody></table>'+
-    '</div><script>window.onload=function(){'+
-    'try{var wrap=document.querySelector(".wrap-ss");var capPx=(297-20)*96/25.4;var natural=wrap.scrollHeight;'+
-    'if(natural>capPx){wrap.style.zoom=(capPx/natural*0.98).toFixed(3);}}catch(e){}'+
-    'window.print();'+
-    '}<\/script></body></html>';
+    /* 2026-12-30：原本用 window.onload 量內容高度、超過一頁就用 zoom
+       硬縮，內容一多（例如這個月新增/拿取紀錄筆數多）就會被壓得極小
+       （使用者反映「印出來也太小張了吧」），而且瀏覽器排版分頁是看
+       縮放前的高度，縮放後畫面上看起來塞得下，印出來還是可能多印一張
+       幾乎全空白的頁——跟薪資表印錯頁那次是同一個問題。拿掉縮放，
+       改成讓內容自然分成好幾頁列印，維持可以正常閱讀的字體大小。 */
+    '</div><script>window.onload=function(){window.print();}<\/script></body></html>';
 }
 
 /* ── 總帳（內部用，不公開在任何選單）：跟零用金一樣是「期別制」——
@@ -30051,7 +30055,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261228101430--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261230141142--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
