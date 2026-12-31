@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261231095625';
+  var BUILD='20261231100459';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -8810,7 +8810,18 @@ var ASR = (function() {
     var cN=child?child.name:'';
     var cA=child?child.age:'';
     var clsL=CLS[cls]||cls;
-    var wDt=wk?(wk.dates.split('~').map(function(d){return selYear+'/'+d;}).join('&#xFF5E;')):'';
+    /* 2026-12-31：這週如果跨年（例如12/28～01/01），結束日期的月份會比
+       開始日期小，原本不管這個直接把同一個 selYear 套到頭尾兩邊，變成
+       「115/12/28～115/01/01」——結束那天其實已經跨到隔年，應該要是
+       116年，不是115年。改成比較頭尾月份，月份變小（跨年）就把結束
+       日期那邊的年份+1。 */
+    var wDt='';
+    if(wk){
+      var _wdParts=wk.dates.split('~');
+      var _wdStartMo=parseInt(_wdParts[0],10),_wdEndMo=parseInt(_wdParts[1],10);
+      var _wdEndYear=(_wdParts.length>1&&_wdEndMo<_wdStartMo)?(parseInt(selYear,10)+1):selYear;
+      wDt=selYear+'/'+_wdParts[0]+'&#xFF5E;'+_wdEndYear+'/'+(_wdParts[1]||'');
+    }
     var piH='';
     for(i=0;i<acts.length;i++){
       piH+='<input type="file" accept="image/*" id="asrPia'+i+'" style="display:none">';
@@ -30055,7 +30066,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261231095625--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261231100459--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
