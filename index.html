@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261231134333';
+  var BUILD='20261231154330';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -17537,6 +17537,7 @@ var DEVCHECKCASE=(function(){
   var KEY='xiaoBudiDevCheckCaseV1',FB_PATH='xiaobuddyDevCheckCase';
   var curCls='run',curFid='',curStep='hub';
   var db={baby:{},crawl:{},run:{}};
+  var _dcPhotos={1:null,2:null};
 
   function clsLabel(c){return c==='run'?'跑跑班':c==='crawl'?'爬爬班':'寶寶班';}
   function clsBd(c){return c==='run'?'var(--run-bd)':c==='crawl'?'var(--crawl-bd)':'var(--baby-bd)';}
@@ -17548,7 +17549,16 @@ var DEVCHECKCASE=(function(){
   }
   function _wrap(){return document.getElementById('devcheckcaseWrap');}
   function saveAll(){
-    try{localStorage.setItem(_ckey(KEY),JSON.stringify(db));}catch(e){}
+    var light={};
+    Object.keys(db).forEach(function(cls){
+      light[cls]={};
+      Object.keys(db[cls]).forEach(function(fid){
+        var d=db[cls][fid],noP={};
+        Object.keys(d).forEach(function(k){if(k!=='dcPhoto1'&&k!=='dcPhoto2')noP[k]=d[k];});
+        light[cls][fid]=noP;
+      });
+    });
+    try{localStorage.setItem(_ckey(KEY),JSON.stringify(light));}catch(e){}
     if(typeof _xbdDB!=='undefined')_xbdDB.set(_ckey(KEY),JSON.stringify(db));
   }
   function pushFb(cls,fid,data){
@@ -17576,6 +17586,7 @@ var DEVCHECKCASE=(function(){
   function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function pe(s){return (s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
   function rad(name,val,cur){return '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:14px;font-size:.85rem;cursor:pointer;"><input type="radio" name="'+name+'" value="'+val+'"'+(cur===val?' checked':'')+' style="width:15px;height:15px;cursor:pointer;"> '+val+'</label>';}
+  function _compressPhoto(src,cb){var img=new Image();img.onload=function(){var MAX=1200,w=img.naturalWidth,h=img.naturalHeight;var sc=Math.min(1,MAX/Math.max(w,h));var cw=Math.round(w*sc),ch=Math.round(h*sc);var cvs=document.createElement('canvas');cvs.width=cw;cvs.height=ch;cvs.getContext('2d').drawImage(img,0,0,cw,ch);cb(cvs.toDataURL('image/jpeg',0.75));};img.onerror=function(){cb(src);};img.src=src;}
 
   /* ─── 首頁（班級選擇）─── */
   function renderHub(){
@@ -17696,6 +17707,20 @@ var DEVCHECKCASE=(function(){
     h+='<label style="display:flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;"><input type="checkbox" id="dcOtherChecked" '+(d.dcOtherChecked?'checked':'')+' style="width:16px;height:16px;"> 其他說明：</label>';
     h+='<input type="text" id="dcOtherNote" class="df-inp" style="margin-top:6px;" value="'+esc(d.dcOtherNote||'')+'"></div>';
     /* 簽名 */
+    /* 相關照片 */
+    h+='<div class="df-sec"><div class="df-lbl">📷 相關照片</div>';
+    h+='<div style="display:flex;gap:10px;flex-wrap:wrap;">';
+    [1,2].forEach(function(n){
+      var _ph=_dcPhotos[n]||d['dcPhoto'+n];
+      h+='<div style="flex:1;min-width:140px;">';
+      h+='<div id="dcPhotoBox'+n+'" style="min-height:140px;border:2px dashed #ccc;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:#fafafa;" onclick="DEVCHECKCASE.uploadPhoto('+n+')">';
+      if(_ph){h+='<img src="'+_ph+'" style="width:100%;height:100%;object-fit:contain;">';}
+      else{h+='<div style="text-align:center;color:#bbb;font-size:.82rem;padding:8px;">📷<br>點擊上傳照片'+n+'</div>';}
+      h+='</div>';
+      h+='<input type="file" id="dcPhotoInput'+n+'" accept="image/*" style="display:none">';
+      h+='</div>';
+    });
+    h+='</div></div>';
     h+='<div class="df-sec"><div class="df-lbl">✍️ 簽名</div>';
     var _fSig=d.dcFillerSig||'';
     var _pSig=d.dcParentSig||'';
@@ -17754,6 +17779,10 @@ var DEVCHECKCASE=(function(){
     if(_ex.dcFillerSig)d.dcFillerSig=_ex.dcFillerSig;
     if(_ex.dcParentSig)d.dcParentSig=_ex.dcParentSig;
     if(_ex.dcDirectorSig)d.dcDirectorSig=_ex.dcDirectorSig;
+    if(_ex.dcPhoto1)d.dcPhoto1=_ex.dcPhoto1;
+    if(_ex.dcPhoto2)d.dcPhoto2=_ex.dcPhoto2;
+    if(_dcPhotos[1])d.dcPhoto1=_dcPhotos[1];
+    if(_dcPhotos[2])d.dcPhoto2=_dcPhotos[2];
     return d;
   }
 
@@ -17779,12 +17808,31 @@ var DEVCHECKCASE=(function(){
     var today=new Date();
     var yy=today.getFullYear()+'-'+(('0'+(today.getMonth()+1)).slice(-2))+'-'+(('0'+today.getDate()).slice(-2));
     db[curCls][curFid]={cls:curCls,createdAt:Date.now(),read:false,dcObserveDate:yy};
-    curStep='form';
+    _dcPhotos={1:null,2:null};curStep='form';
     _wrap().innerHTML=renderForm(db[curCls][curFid]);_loadDirSig();
   }
   function editForm(fid){
     curFid=fid;var d=db[curCls][fid]||{};
+    _dcPhotos={1:d.dcPhoto1||null,2:d.dcPhoto2||null};
     curStep='form';_wrap().innerHTML=renderForm(d);_loadDirSig();
+    /* 若本機缺少照片，從 Firebase 補抓 */
+    if(!_dcPhotos[1]||!_dcPhotos[2]){
+      try{var fb=_fbInit();if(fb){
+        fb.ref(FB_PATH+'/'+curCls+'/'+fid).once('value',function(snap){
+          var fd=snap.val();if(!fd)return;
+          var updated=false;
+          if(fd.dcPhoto1&&!_dcPhotos[1]){_dcPhotos[1]=fd.dcPhoto1;db[curCls][fid].dcPhoto1=fd.dcPhoto1;updated=true;}
+          if(fd.dcPhoto2&&!_dcPhotos[2]){_dcPhotos[2]=fd.dcPhoto2;db[curCls][fid].dcPhoto2=fd.dcPhoto2;updated=true;}
+          if(updated){
+            saveAll();
+            var b1=document.getElementById('dcPhotoBox1');
+            var b2=document.getElementById('dcPhotoBox2');
+            if(_dcPhotos[1]&&b1)b1.innerHTML='<img src="'+_dcPhotos[1]+'" style="width:100%;height:100%;object-fit:contain;">';
+            if(_dcPhotos[2]&&b2)b2.innerHTML='<img src="'+_dcPhotos[2]+'" style="width:100%;height:100%;object-fit:contain;">';
+          }
+        });
+      }}catch(e){}
+    }
   }
   function saveForm(){
     var d=collectData();d.cls=curCls;
@@ -17814,6 +17862,27 @@ var DEVCHECKCASE=(function(){
   function download(){
     saveForm();var d=db[curCls][curFid]||{};
     _doPrint(_buildHTML(d));
+  }
+
+  /* ─── 照片上傳 ─── */
+  function uploadPhoto(n){
+    var inp=document.getElementById('dcPhotoInput'+n);if(!inp)return;
+    inp.onchange=function(){
+      var f=inp.files[0];if(!f)return;
+      var reader=new FileReader();
+      reader.onload=function(e){
+        _compressPhoto(e.target.result,function(compressed){
+          _dcPhotos[n]=compressed;
+          var d=collectData();d.cls=curCls;
+          var ex=db[curCls][curFid]||{};d.createdAt=ex.createdAt||Date.now();d.read=ex.read||false;
+          db[curCls][curFid]=d;saveAll();pushFb(curCls,curFid,d);
+          var box=document.getElementById('dcPhotoBox'+n);
+          if(box)box.innerHTML='<img src="'+compressed+'" style="width:100%;height:100%;object-fit:contain;">';
+        });
+      };
+      reader.readAsDataURL(f);
+    };
+    inp.click();
   }
   /* 內容若超出一張 A4 就整體縮小，強制限制在一頁內
      （261mm 為 A4 可印高度扣除 Safari 列印自帶頁首/頁尾的緩衝） */
@@ -17912,6 +17981,12 @@ var DEVCHECKCASE=(function(){
     p+='<span>'+ck(d.dcClosed)+'結案</span>';
     p+='<span style="flex:1;">'+ck(d.dcOtherChecked)+'其他說明：'+esc2(d.dcOtherNote||'')+'</span>';
     p+='</div></div>';
+    if(d.dcPhoto1||d.dcPhoto2){
+      p+='<div class="card"><div class="card-hd">📷 相關照片</div><div class="card-body" style="display:flex;gap:10px;">';
+      if(d.dcPhoto1)p+='<div style="flex:1;text-align:center;"><img src="'+d.dcPhoto1+'" style="max-width:100%;max-height:220px;object-fit:contain;border:1px solid #ddd;border-radius:6px;"></div>';
+      if(d.dcPhoto2)p+='<div style="flex:1;text-align:center;"><img src="'+d.dcPhoto2+'" style="max-width:100%;max-height:220px;object-fit:contain;border:1px solid #ddd;border-radius:6px;"></div>';
+      p+='</div></div>';
+    }
     p+='<div class="sig-sec">';
     p+='<div class="sig-box"><div class="ln">'+(d.dcFillerSig?'<img src="'+d.dcFillerSig+'">':'')+'</div><div class="lbl">托育人員簽名</div></div>';
     p+='<div class="sig-box"><div class="ln">'+(d.dcDirectorSig?'<img src="'+d.dcDirectorSig+'">':'')+'</div><div class="lbl">主任簽名</div></div>';
@@ -17945,7 +18020,7 @@ var DEVCHECKCASE=(function(){
     var sig=SIGLIB.get(_directorName());
     if(sig&&db[curCls][curFid]){db[curCls][curFid].dcDirectorSig=sig;}
   }
-  return{init:init,openClass:openClass,backToHub:backToHub,backToList:backToList,newForm:newForm,editForm:editForm,saveForm:saveForm,toggleRead:toggleRead,deleteForm:deleteForm,downloadFid:downloadFid,onChildSel:onChildSel,download:download,_openFillerSig:_openFillerSig,_openParentSig:_openParentSig};
+  return{init:init,openClass:openClass,backToHub:backToHub,backToList:backToList,newForm:newForm,editForm:editForm,saveForm:saveForm,toggleRead:toggleRead,deleteForm:deleteForm,downloadFid:downloadFid,uploadPhoto:uploadPhoto,onChildSel:onChildSel,download:download,_openFillerSig:_openFillerSig,_openParentSig:_openParentSig};
 })();
 
 
@@ -30066,7 +30141,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261231134333--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261231154330--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
