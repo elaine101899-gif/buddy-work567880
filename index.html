@@ -10,7 +10,7 @@
 <script>
 /* 強制瀏覽器載入最新版：把版本號加進 URL */
 (function(){
-  var BUILD='20261231123607';
+  var BUILD='20261231134333';
   if(!BUILD||BUILD.indexOf('BUILD_TS')>-1)return;
   /* 網址如果帶 #hash（例如隱藏的登入試用頁 #logintest），一定要先把 hash
      切掉再接 ?_v=，不然 ?_v= 會被瀏覽器當成 hash 的一部分（不是真正的查詢
@@ -10422,7 +10422,6 @@ var DIARY=(function(){
        公式：月份>=8 → CE = parseInt(dYr)+1911；月份<8 → CE = parseInt(dYr)+1912 */
     var termN=parseInt(dYr);
     var ceYr=(m>=8)?(termN+1911):(termN+1912);
-    var rocYr=ceYr-1911;
     var start=new Date(ceYr,m-1,d);
     var dows=['日','一','二','三','四','五','六'];
     var days=[];
@@ -10430,7 +10429,8 @@ var DIARY=(function(){
       var dt=new Date(start.getTime()+i*86400000);
       var mm=String(dt.getMonth()+1).padStart(2,'0');
       var dd=String(dt.getDate()).padStart(2,'0');
-      days.push({no:i+1,dow:dows[dt.getDay()],ymd:rocYr+'年'+mm+'月'+dd+'日',fn:mm+dd,iso:dt.getFullYear()+'-'+mm+'-'+dd});
+      var _dRocYr=dt.getFullYear()-1911;
+      days.push({no:i+1,dow:dows[dt.getDay()],ymd:_dRocYr+'年'+mm+'月'+dd+'日',fn:mm+dd,iso:dt.getFullYear()+'-'+mm+'-'+dd});
     }
     return days;
   }
@@ -30066,7 +30066,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 </script>
 
-<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261231123607--></div>
+<div id="appVerTag" style="position:fixed;bottom:6px;left:10px;font-size:10px;color:#bbb;pointer-events:none;z-index:9999;"><!--20261231134333--></div>
 <script>
 (function(){
   var el=document.getElementById('appVerTag');
